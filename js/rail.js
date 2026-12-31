@@ -616,9 +616,10 @@
     setNotch(n) {
       n = clamp(Math.round(n), NOTCH_MIN, NOTCH_MAX);
       if (n === this.notch) return;
+      const up = n > this.notch;
       this.notch = n;
       this.emit('notch', { n });
-      if (n > 0 && this.state !== 'run' && this.state !== 'done') this.emit('locked');
+      if (up && n > 0 && this.state !== 'run' && this.state !== 'done') this.emit('locked');
     }
     get effective() {
       let n = this.notch;

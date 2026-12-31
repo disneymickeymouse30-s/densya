@@ -336,3 +336,8 @@ test('終点の見張りは、ふつうに止まる運転をじゃましない',
     assert.equal(d.count.ats, 0); assert.ok(Math.abs(d.log[d.log.length - 1].pos) < 0.5, `${mode} ${id}`);
   }
 });
+
+test('扉が開いているあいだ、引いたときだけ「動きません」と知らせる。戻すときは知らせない', () => {
+  const d = new R.Drive(line, R.RUNS[0], { mode: 'easy' }), n = () => d.events.splice(0).filter((e) => e.type === 'locked').length;
+  d.setNotch(1); d.setNotch(2); assert.equal(n(), 2); d.setNotch(1); d.setNotch(0); d.setNotch(-4); assert.equal(n(), 0);
+});
