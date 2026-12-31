@@ -753,7 +753,7 @@
       if (s0 < NK.RIVER[1] && s1 > NK.RIVER[0]) this.riverWater(kit, Math.max(s0, NK.RIVER[0]), Math.min(s1, NK.RIVER[1]));
       if (inside(11640)) this.viaduct(kit, 11640, 11720);
       if (inside(12330)) { kit.put(12335, -34, undefined, -0.5); P.lighthouse(kit, 17); }
-      if (inside(95)) this.buffer(kit, 95, 1); if (inside(12180)) this.buffer(kit, 12180, -1);
+      R.ENDS.forEach((s, i) => { if (inside(s)) this.buffer(kit, s, i ? -1 : 1); });
       if (inside(8800)) this.billboard(kit, 8805, 14, 'bill:1');
       for (const [p, sd] of [[this.path, this.dir], [this.pathB, -this.dir]]) this.trackSigns(kit, p, sd, inside);
       // 三毛川の先の花畑と、町の広告塔

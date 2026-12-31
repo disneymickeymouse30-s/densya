@@ -299,7 +299,7 @@ function novice(run, react) {
   }
   return d;
 }
-for (const react of [0.6, 0.9, 1.3]) {
+for (const react of [0.4, 1, 1.7]) {
   test(`先輩のメモのとおりに動かせば、反応が ${react} 秒おくれても全便でうまく止まれる`, () => {
     for (const run of R.RUNS) {
       const d = novice(run, react), r = d.result();
@@ -315,4 +315,24 @@ test('惰行のまま止まりかけても、いつまでも進みつづけな�
   const t = new R.Train(); t.v = 1 / 3.6;
   let i = 0; for (; i < 60 * 30 && t.v > 0; i++) t.step(DT, 0, { grade: 0, rain: false });
   assert.equal(t.v, 0); assert.ok(i < 60 * 12);
+});
+
+test('ブレーキを忘れても、駅を過ぎたら必ず停まって位置を直す。終点では車止めにぶつからない', () => {
+  for (const mode of Object.keys(R.MODES)) for (const base of R.RUNS) {
+    const d = new R.Drive(line, base, { mode }); let over = 0, t = 0;
+    for (; d.state !== 'done' && t < 2400; t += DT) {
+      if (d.state === 'run' && d.notch !== 3) d.setNotch(3);
+      d.step(DT); assert.ok(d.train.x < d.path.end, `${mode} ${base.id} 車止めの先 ${(d.train.x - d.path.end).toFixed(1)} m`);
+      const n = d.events.filter((e) => e.type === 'overrun').length; over += n; d.events.length = 0;
+    }
+    assert.equal(d.state, 'done', `${mode} ${base.id}`); assert.equal(d.count.over, d.log.length); assert.ok(over <= d.log.length);
+  }
+});
+
+test('終点の見張りは、ふつうに止まる運転をじゃましない', () => {
+  for (const mode of Object.keys(R.MODES)) for (const id of ['aki', 'yuki']) {
+    const d = new R.Drive(line, R.RUNS.find((r) => r.id === id), { mode }), a = new R.Demo(d);
+    for (let t = 0; d.state !== 'done' && t < 2400; t += DT) { a.step(DT); d.step(DT); if (mode !== 'easy' && d.next === d.stops.length - 1 && d.state === 'run' && d.dist < 150) assert.equal(d.force, 0, `${mode} ${id} あと ${d.dist.toFixed(0)} m`); }
+    assert.equal(d.count.ats, 0); assert.ok(Math.abs(d.log[d.log.length - 1].pos) < 0.5, `${mode} ${id}`);
+  }
 });

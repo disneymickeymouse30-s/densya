@@ -12,8 +12,8 @@
 
   /* ───────── 保存 ───────── */
   const save = { best: {}, mode: 'easy', bed: 0, told: 0, custom: { from: 5, to: 7, season: 'summer', sky: 'sunset', kind: '普通' }, set: { se: 0.8, bgm: 0.5, inv: 0, stopcam: 1, motion: calm ? 0 : 1, tier: -1 } };
-  try { const q = JSON.parse(localStorage.getItem(KEY) || 'null'); if (q) { Object.assign(save.set, q.set); Object.assign(save.custom, q.custom); for (const k of ['best', 'mode', 'bed', 'told']) if (q[k] !== undefined) save[k] = q[k]; } } catch (e) { /* 保存できない環境でも遊べる */ }
-  if (!R.MODES[save.mode]) save.mode = 'easy';
+  function take(q) { if (!q) return; Object.assign(save.set, q.set); Object.assign(save.custom, q.custom); for (const k of ['best', 'mode', 'bed', 'told']) if (q[k] !== undefined) save[k] = q[k]; if (!R.MODES[save.mode]) save.mode = 'easy'; }
+  try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* 保存できない環境でも遊べる */ }
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
   const paws = () => R.RUNS.reduce((n, r) => n + (save.best[r.id] ? save.best[r.id].paws : 0), 0);
   const bedId = () => (NK.BEDS[save.bed] || NK.BEDS[0]).id;
@@ -179,6 +179,7 @@
     add: (c) => `少し遅いです。${NN(c)} で足しましょう。`, climb: (c) => `上り坂です。${NN(c)} で登ります。`, descend: (c) => `下り坂です。${NN(c)} でおさえます。`,
     limit: (c) => `この先、制限 ${c.v}。${NN(c)} で、ゆっくり落とします。`, early: () => '早く着きそうです。B1 で少し落とします。', release: () => 'ブレーキはもう大丈夫。N に戻します。',
     auto: () => '速すぎたので、自動でブレーキ中。N で待ちます。', red: (c) => `この先、停止信号。${NN(c)} で、手前に止まります。`, stay: () => '信号が変わるまで、ここで待ちます。',
+    near: (c) => (c.n === 0 ? 'もうすぐブレーキです。N に戻して待ちます。' : 'もうすぐブレーキです。手をレバーに。'),
     brake: (c) => `ブレーキです。レバーを${UP()}へ、${NN(c)} まで。`, harder: (c) => `行きすぎそう。${NN(c)} へつよめます。`, softer: (c) => `手前で止まりそう。${NN(c)} へゆるめます。`, keep: () => 'ちょうどいい。点線の先が、魚に重なっています。',
     ease: () => 'もうすぐ。B1 へゆるめて「がくん」を消します。', soon: () => 'B1 のまま、そっと止まります。', loose: () => 'まだ手前です。N へゆるめます。', almost: (c) => `あと ${c.m.toFixed(1)} m。そのまま、すべらせます。`,
     creep: (c) => `あと ${c.m.toFixed(1)} m。P1 でそっと前へ。すぐ B1 へ。`, late: () => '行きすぎです。B2 で止めます。',
@@ -191,7 +192,7 @@
     const far = d.dist, soon = st === 'run' && far < 420;
     text(el['s-lab'], st === 'done' ? '終点' : soon ? 'まもなく' : 'つぎは'); text(el['s-name'], tg.st.name); text(el['s-al'], st === 'run' || st === 'done' ? '着' : '発'); text(el['s-arr'], clockText(st === 'run' || st === 'done' ? tg.arr : d.stops[d.cur].dep)); text(el['s-now'], clockText(d.clock));
     const late = st === 'run' ? d.lateness() : 0, k = Math.abs(late) < 4 ? '' : late > 0 ? 'late' : 'early';
-    text(el['s-state'], st === 'run' && k ? `${Math.round(Math.abs(late))}秒 ${late > 0 ? 'おくれ' : '早い'}` : st === 'run' ? '定刻' : 'いま'); if (el['s-state'].className !== k) el['s-state'].className = k;
+    text(el['s-state'], st === 'run' && k ? `${Math.abs(late) < 100 ? Math.round(Math.abs(late)) + '秒' : Math.floor(Math.abs(late) / 60) + '分'} ${late > 0 ? 'おくれ' : '早い'}` : st === 'run' ? '定刻' : 'いま'); if (el['s-state'].className !== k) el['s-state'].className = k;
     const a = d.stops[d.cur].x, L = Math.max(1, tg.x - a), W = A.lineW || (A.lineW = $('.s-line').clientWidth - 24), px = (x) => (clamp((x - a) / L, 0, 1) * W).toFixed(1);
     me.style.transform = `translateX(${px(d.train.x)}px)`; gh.style.transform = `translateX(${px(st === 'run' ? d.scheduled() : a)}px)`;
     // 速度計と残り
@@ -251,7 +252,7 @@
   }
   function pickView(d) {
     if (A.screen !== 'drive') return A.scene === 'title' ? 'title' : 'stop';
-    if (save.set.stopcam && A.cam !== 'out' && ((d.state === 'dwell' && d.stateT > 0.9) || (d.state === 'closing' && d.stateT < 2) || (d.state === 'done' && A.doneT < 4.4))) return 'stop';
+    if (save.set.stopcam && A.cam !== 'out' && ((d.state === 'dwell' && (d.stateT > 0.9 || (A.stopE && A.stopE.over))) || (d.state === 'closing' && d.stateT < 2) || (d.state === 'done' && A.doneT < 4.4))) return 'stop';
     return A.cam;
   }
   let last = 0, skip = 0;
@@ -345,7 +346,13 @@
     if (A.screen === 'boot') show('title');
   }
   Object.assign(A, { advance, show, openBrief, begin, attract, goList, goTitle, finish, fit, hud, ACT, pickView });
-  const hot = window.claude && window.claude.hot;
+  // 公開ページが新しい版に替わったとき、保存できない環境でも記録と設定を引きつぐ
+  const hot = window.claude && window.claude.hot; let up = false;
+  function start(data) {
+    if (up) return; up = true;
+    if (data && data.save) { take(data.save); store(); lever.flip(!!save.set.inv); snd.vol = { se: save.set.se, bgm: save.set.bgm }; $('#t-cat').innerHTML = NK.catSVG('belly', bedId(), { zzz: true }); }
+    boot();
+  }
   if (hot && hot.snapshot) hot.snapshot(() => ({ save }));
-  boot();
+  if (hot && hot.ready) { try { hot.ready(start); } catch (e) { /* 下の start が受ける */ } setTimeout(start, 1500); } else start(hot && hot.data);
 })();

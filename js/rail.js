@@ -64,6 +64,7 @@
   const TUNNELS = [[6010, 6250], [7270, 7960]];
   const BRIDGES = [[2520, 2700], [11640, 11720]];
   const CROSSINGS = [560, 1450, 3010, 4480, 9560, 10390];
+  const ENDS = [95, 12180]; // 車止め
 
   class Line {
     constructor() {
@@ -172,6 +173,7 @@
       this.zones = LIMITS.filter((z) => !z[3] || z[3] === dir)
         .map((z) => ({ x0: Math.min(X(z[0]), X(z[1])), x1: Math.max(X(z[0]), X(z[1])), v: z[2] }))
         .sort((a, b) => a.x0 - b.x0);
+      this.end = X(ENDS[dir > 0 ? 1 : 0]);
       this.stations = STATIONS.map((st, i) => ({ i, st, c: X(st.s), x: X(st.s) + TRAIN_LEN / 2 }))
         .sort((a, b) => a.c - b.c);
       // 信号: 駅の手前に場内、出口に出発、あいだを閉塞で区切る
@@ -805,6 +807,14 @@
     guard() {
       const V = this.V, lim = this.limit;
       this.cut = false;
+      this.warn = false;
+      if (this.forceWhy === 'over') return; // 行きすぎたら、停まるまで非常ブレーキ
+      if (this.forceWhy === 'red') {
+        if (this.train.v > 0) return;
+        if (this.redT === undefined) this.redT = this.time;
+        if (this.time - this.redT <= 4) return;
+        this.force = 0; this.forceWhy = ''; this.redT = undefined; this.sigLimit = 25;
+      }
       let over = V - lim;
       let pattern = 1e9, why = 'zone';
       const dec = this.mode.guard ? 1.9 : 2.9;
@@ -815,12 +825,14 @@
           if (p < pattern) { pattern = p; why = c.kind; }
         }
       }
+      // 終点の車止め
+      const end = this.path.end - this.train.x;
+      if (end < 700) pattern = Math.min(pattern, this.mode.guard ? Math.sqrt(7.2 * dec * Math.max(0, end - 10)) : Math.sqrt(7.2 * 2.6 * Math.max(0, end - 8)) - 4);
       if (this.mode.guard) {
         if (V > Math.min(lim, pattern) - 1) this.cut = true;
         if (V > Math.min(lim, pattern) + 0.6) this.force = Math.max(-5, Math.min(this.force, -3) - (V > Math.min(lim, pattern) + 4 ? 2 : 0));
         else if (V < Math.min(lim, pattern) - 1.4) this.force = 0;
         this.forceWhy = this.force ? 'assist' : '';
-        this.warn = false;
         return;
       }
       this.warn = over > 1.5;
@@ -833,10 +845,6 @@
         this.force = 0;
         this.forceWhy = '';
         this.emit('ats_end');
-      }
-      if (this.force < 0 && this.forceWhy === 'red' && this.train.v === 0) {
-        if (this.redT === undefined) this.redT = this.time;
-        if (this.time - this.redT > 4) { this.force = 0; this.forceWhy = ''; this.redT = undefined; this.sigLimit = 25; }
       }
     }
 
@@ -978,25 +986,36 @@
       }
       t.step(dt, n, { grade: d.path.grade(t.x - TRAIN_LEN / 2), rain: d.rain });
     }
-    return goal - t.x;
+    return goal - t.x - (t.V * t.V) / 12; // 打ち切ったときは、残った速さの分も行きすぎに数える
   }
   /**
-   * 読んで手を動かすまでのおくれ(REACT 秒)を見込んで、いま言うことを決める。
+   * 読んで手を動かすまでのおくれ(react 秒)を見込んで、いま言うことを決める。
+   * おくれは乗る人ごとに測り、のんびりした人には早めに言う。
    * 返すのは {id, n: すすめる段, v: 速さ, m: 距離}。言うことがなければ null
    */
-  const REACT = 0.9;
+  const STOPPING = ['brake', 'harder', 'softer', 'ease', 'soon', 'loose', 'keep', 'late', 'almost', 'creep'];
   class Coach {
-    constructor(drive) { this.d = drive; this.leg = -1; this.brake = false; this.up = true; this.now = null; this.shown = 0; this.t = 0; }
+    constructor(drive) { this.d = drive; this.leg = -1; this.brake = false; this.up = true; this.now = null; this.shown = 0; this.t = 0; this.react = 1; this.ask = null; }
+    /** すすめてから、その向きへ手が動くまでの時間 */
+    watch() {
+      const q = this.ask, d = this.d; if (!q) return;
+      const t = d.time - q.t;
+      if (d.notch !== q.from) { if ((d.notch - q.from) * (q.n - q.from) > 0) this.react = lerp(this.react, clamp(t, 0.3, 2.4), 0.4); this.ask = null; } else if (t > 4) this.ask = null;
+    }
     /** 毎コマ呼ぶ。ことばがちらつかないよう、しばらくは同じものを返す */
     step(dt) {
-      this.shown += dt; this.t -= dt;
+      this.shown += dt; this.t -= dt; this.watch();
       if (this.t > 0) return this.now;
       this.t = 0.2;
       const a = this.look(), b = this.now, key = (q) => (q ? q.id + (q.n === undefined ? '' : q.n) : '');
       if (key(a) === key(b)) { this.now = a; return a; }
-      const hurry = !a || !b || ['brake', 'ease', 'auto', 'ask', 'red', 'limit'].includes(a.id);
-      if (this.shown < (hurry ? 0.5 : 1.7)) return this.now;
+      const hurry = !a || !b || ['brake', 'near', 'ease', 'auto', 'ask', 'red', 'limit'].includes(a.id);
+      // まだ手が動いていないうちは、言いなおさない。読みなおすと、もっとおくれる
+      const n = this.d.notch, q = this.ask, same = a && b && STOPPING.includes(a.id) === STOPPING.includes(b.id);
+      const wait = q && same && a.n !== undefined && (a.n - n) * (q.n - n) > 0 ? this.react + 0.6 : hurry ? 0.5 : 1.7;
+      if (this.shown < wait) return this.now;
       this.shown = 0;
+      if (a && a.n !== undefined && a.n !== n && !(q && (a.n - n) * (q.n - n) > 0)) this.ask = { t: this.d.time, from: n, n: a.n };
       return (this.now = a);
     }
     look() {
@@ -1006,16 +1025,19 @@
       if (this.leg !== d.next) { this.leg = d.next; this.brake = false; this.up = true; }
       const red = d.constraints(500).find((c) => c.v === 0 && c.d < dist);
       if (tr.v === 0 && n <= 0) return red && red.d < 60 ? { id: 'stay' } : dist < 90 ? { id: 'creep', n: 1, m: dist } : { id: 'go', n: 1 };
-      if (d.force < 0) return { id: 'auto', n: 0 };
       if (red && (V * V) / (7.2 * Math.max(4, red.d - V / 3)) > 1.1) return { id: 'red', n: -3 };
-      if (!this.brake && V > 1 && dist < 900 && foresee(d, V > 14 ? -3 : -1, 1.2) < (V > 14 ? 5 : 1)) this.brake = true;
-      return this.brake ? this.stop(V, n, dist) : this.cruise(V, n, dist);
+      if (!this.brake && V > 1 && dist < 900) {
+        const f = foresee(d, V > 14 ? -3 : -1, this.react + 0.3), room = V > 14 ? 5 : 1;
+        if (f < room) this.brake = true;
+        else if (d.force >= 0 && V > 14 && f < room + (V / 3.6) * 3.2) { const c = this.cruise(V, n, dist); return c && c.id === 'limit' ? c : n > 0 ? { id: 'near', n: 0 } : { id: 'near' }; }
+      }
+      return this.brake ? this.stop(V, n, dist) : d.force < 0 ? { id: 'auto', n: 0 } : this.cruise(V, n, dist);
     }
     /** 駅に止める */
     stop(V, n, dist) {
-      const d = this.d, a = resistance(V) - gradeAccel(d.path.grade(d.train.x - TRAIN_LEN / 2)) - d.train.u, later = V - Math.max(0, a) * REACT;
+      const d = this.d, a = resistance(V) - gradeAccel(d.path.grade(d.train.x - TRAIN_LEN / 2)) - d.train.u, later = V - Math.max(0, a) * this.react;
       if (dist < -0.3) return { id: 'late', n: -2 };
-      const best = (lo, hi) => { let k = hi, m = 1e9; for (let q = hi; q >= lo; q--) { const e = Math.abs(foresee(d, q, REACT)); if (e < m - 0.15) { m = e; k = q; } } return k; };
+      const best = (lo, hi) => { let k = hi, m = 1e9; for (let q = hi; q >= lo; q--) { const e = Math.abs(foresee(d, q, this.react)); if (e < m - 0.15) { m = e; k = q; } } return k; };
       if (later > SOFT) {
         if (n > -2 && later > 12) return { id: 'brake', n: best(-5, -2) };
         const e = foresee(d, n, 0);
@@ -1023,11 +1045,11 @@
         const k = best(-6, -1);
         if (k === n) return { id: 'keep', n };
         // 早くかけすぎた。いったん惰行に戻す
-        if (k === -1 && dist > 60 && foresee(d, -1, REACT) > 30) { this.brake = false; return { id: 'release', n: 0 }; }
+        if (k === -1 && dist > 60 && foresee(d, -1, this.react) > 30) { this.brake = false; return { id: 'release', n: 0 }; }
         return { id: k < n ? 'harder' : 'softer', n: k };
       }
       // 止まるまぎわ
-      const e = foresee(d, -1, n === -1 ? 0 : REACT);
+      const e = foresee(d, -1, n === -1 ? 0 : this.react);
       if (n < -1) return e > -0.45 ? { id: 'ease', n: -1 } : { id: 'keep', n };
       if (n === -1) return e < -0.55 && V > 1.2 ? { id: 'harder', n: -2 } : e > 0.9 && V > 1.4 ? { id: 'loose', n: 0 } : { id: 'soon', n };
       return e < 0.8 ? { id: 'ease', n: -1 } : n > 0 && V > 4 ? { id: 'loose', n: 0 } : { id: V < 2 && n === 0 ? 'creep' : 'almost', n: V < 2 && n === 0 ? 1 : n, m: dist };
@@ -1043,7 +1065,7 @@
         vt = Math.min(vt, Math.sqrt(v * v + 7.2 * 0.85 * run));
       }
       const hold = resistance(V) - gradeAccel(d.path.grade(tr.x - TRAIN_LEN / 2)), top = d.rain ? 3 : 4; // + なら放っておくと遅くなる
-      if (this.up && V + Math.max(0, tr.u) * REACT >= vt) this.up = false;
+      if (this.up && V + Math.max(0, tr.u) * this.react >= vt) this.up = false;
       if (!this.up && V < vt - 9 && dist > (V * V) / 11 + V * 3.4) this.up = true;
       if (this.up) {
         const k = Math.min(top, (vt - V < 10 ? 2 : 3) + (hold > 0.55 ? 1 : 0));
@@ -1096,7 +1118,7 @@
   };
 
   return {
-    G, LEN, TRAIN_LEN, LINE_NAME, COMPANY, STATIONS, CURVES, LIMITS, TUNNELS, BRIDGES, CROSSINGS, RUNS, MODES, ASPECT,
+    G, LEN, TRAIN_LEN, LINE_NAME, COMPANY, STATIONS, CURVES, LIMITS, TUNNELS, BRIDGES, CROSSINGS, ENDS, RUNS, MODES, ASPECT,
     POSES, NOTCH_MAX, NOTCH_MIN, POWER, BRAKE, Line, Path, Train, Cat, Auto, Drive, Demo, Coach, foresee, Leader, makePlan, simSection,
     scoreStop, pawsOf, notchName, clockText, clamp, lerp, gradeAccel, resistance, tractive, HMS,
   };

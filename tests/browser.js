@@ -108,6 +108,13 @@ test('通し: お手本は記録に残らず、途中で交代できる', {}, as
   await p.click('[data-run=haru]'); await p.click('[data-act=watch]'); await p.waitForFunction(() => NK.app.live); await skipTo(p, "d.state==='run'&&d.V>30", 90);
   await p.click('#watching'); assert.equal(await p.evaluate(() => NK.app.demo), null);
 });
+test('公開ページの版が替わっても、記録と設定を引きつぐ', {}, async (p) => {
+  await p.addInitScript(() => { try { localStorage.clear(); } catch (e) { /* なくてもよい */ } window.claude = { hot: { snapshot: (f) => { window.snap = f; }, ready: (f) => setTimeout(() => f({ save: { best: { haru: { score: 90, paws: 5, mode: 'easy' } }, mode: 'hard', bed: 0, set: { inv: 1 } } }), 30) } }; });
+  await p.reload(); await p.waitForFunction(() => window.NK && NK.app && NK.app.screen === 'title');
+  assert.equal(await p.textContent('#lever .lv-top'), '加速'); await p.click('[data-act=list]');
+  assert.equal(await p.locator('[data-run=haru] .paws .on').count(), 5); assert.equal(await p.getAttribute('[data-mode=hard]', 'aria-pressed'), 'true');
+  assert.equal(await p.evaluate(() => window.snap().save.best.haru.score), 90);
+});
 test('通し: 臨時便を作って走る', {}, async (p) => {
   await p.click('[data-act=list]'); await p.click('[data-act=custom]');
   for (const [k, v] of [['to', 1], ['from', 3], ['season', 'winter'], ['sky', 'night'], ['kind', '普通']]) await p.click(`[data-key=${k}][data-val="${v}"]`);
