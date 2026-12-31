@@ -284,3 +284,35 @@ test('時刻表とのずれ: 定刻なら 0 に近く、出おくれると + に
   };
   assert.ok(Math.abs(run(0)) < 6); assert.ok(run(20) > 9);
 });
+
+/** 先輩のメモだけにしたがう初心者。読んでから手が動くまで react 秒かかる */
+function novice(run, react) {
+  const d = new R.Drive(line, run, { mode: 'easy' }), c = new R.Coach(d);
+  let key = '', goal = null, next = 0, ask = 0, t = 0;
+  for (; d.state !== 'done' && t < 2400; t += DT) {
+    const a = c.step(DT), k = a ? a.id + a.n : '';
+    if (k !== key) { key = k; if (a && a.n !== undefined) goal = { at: t + react, n: a.n, slow: a.id === 'go' ? 0.8 : 0.25 }; }
+    if (goal && t >= goal.at && t >= next && d.notch !== goal.n) { d.setNotch(d.notch + Math.sign(goal.n - d.notch)); next = t + goal.slow; }
+    if (d.asking && !ask) ask = t + 0.8;
+    if (ask && t > ask) { ask = 0; if (d.asking) d.confirm(); }
+    d.step(DT);
+  }
+  return d;
+}
+for (const react of [0.6, 0.9, 1.3]) {
+  test(`先輩のメモのとおりに動かせば、反応が ${react} 秒おくれても全便でうまく止まれる`, () => {
+    for (const run of R.RUNS) {
+      const d = novice(run, react), r = d.result();
+      assert.equal(d.state, 'done', run.id);
+      assert.equal(r.wakes, 0, run.id); assert.equal(r.count.over, 0, run.id);
+      for (const e of r.log) assert.ok(Math.abs(e.pos) <= 1.2 && Math.abs(e.time) <= 20, `${run.id} ${e.st.name} ${e.pos.toFixed(2)} m ${e.time.toFixed(0)} 秒`);
+      assert.ok(r.paws >= 4, `${run.id} ${r.score} 点`);
+    }
+  });
+}
+
+test('惰行のまま止まりかけても、いつまでも進みつづけない', () => {
+  const t = new R.Train(); t.v = 1 / 3.6;
+  let i = 0; for (; i < 60 * 30 && t.v > 0; i++) t.step(DT, 0, { grade: 0, rain: false });
+  assert.equal(t.v, 0); assert.ok(i < 60 * 12);
+});

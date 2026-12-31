@@ -148,6 +148,9 @@ for (const [w, h] of SIZES) {
     await p.waitForTimeout(350); await shot(p, `${w}-7dwell`); await check('始発駅');
     await p.evaluate(() => { NK.app.demo = new Rail.Demo(NK.app.d); }); await skipTo(p, "d.state==='run'&&d.V>70&&d.nextSignal(250)", 400); await p.evaluate(() => { NK.app.demo = null; }); await p.waitForTimeout(500); await check('運転');
     await p.evaluate(() => { NK.app.d.confirm(); NK.app.d.events.push({ type: 'wave' }); }); await p.waitForTimeout(450); await shot(p, `${w}-8run`); await check('運転: 確認の声と札');
+    await p.evaluate(() => { NK.app.d.events.push({ type: 'notice', sec: 55, st: Rail.STATIONS[6] }); }); await p.waitForTimeout(450); await shot(p, `${w}-8note`); await check('運転: いちばん長い知らせ');
+    await p.evaluate(() => { NK.app.demo = new Rail.Demo(NK.app.d); }); await skipTo(p, "d.state==='dwell'&&d.log.length>0", 400); await p.evaluate(() => { NK.app.demo = null; NK.app.callT = NK.app.plateT = 0.01; }); await p.waitForTimeout(300); await shot(p, `${w}-8stop`); await check('停車の札');
+    await p.evaluate(() => { NK.app.lockT = 0; NK.app.d.events.push({ type: 'locked' }); }); await p.waitForTimeout(300); await shot(p, `${w}-8lock`); await check('停車の札と知らせ');
     await p.click('[data-act=pause]'); await shot(p, `${w}-9pause`); await check('一時停止');
   });
 }
@@ -167,7 +170,7 @@ for (const [name, w, h, id] of [['スマホ', 390, 780, 'haru'], ['PC', 1100, 70
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${srv.address().port}/`;
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  const list = tests.filter((t) => t.name.includes(only)), t0 = Date.now(); let i = 0, ng = 0;
+  const list = tests.filter((t) => new RegExp(only).test(t.name)), t0 = Date.now(); let i = 0, ng = 0;
   const run = async () => {
     while (i < list.length) {
       const { name, o, f } = list[i++], c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, hasTouch: !!o.touch, isMobile: !!o.touch }), p = await c.newPage(), errs = [], t = Date.now();

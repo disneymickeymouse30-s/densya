@@ -132,6 +132,8 @@
       this.well.setAttribute('aria-valuenow', n); this.well.setAttribute('aria-valuetext', n === 0 ? '切り' : n === -8 ? '非常ブレーキ' : (n > 0 ? '加速 ' : 'ブレーキ ') + Math.abs(n));
     }
     sync(n) { this.want = n; this.show(n); }
+    /** 先輩のおすすめの段に印を付ける。null で消す */
+    tip(n) { if (n === this.tn) return; this.tn = n; for (const m of this.marks) m.classList.toggle('tip', +m.dataset.n === n); }
     force(n) { if (n === this.fn) return; this.fn = n; this.auto.hidden = n === null; if (n !== null) this.auto.style.transform = `translateY(${this.y(n).toFixed(1)}px)`; }
   }
 

@@ -40,14 +40,14 @@
   /* ───────── 画面 ───────── */
   function show(name, html) {
     A.screen = name; app.dataset.screen = name;
-    sheet.innerHTML = html || ''; sheet.scrollTop = 0;
+    sheet.innerHTML = html || ''; NK.softAll(sheet); sheet.scrollTop = 0;
     if (name !== 'drive') { A.live = false; glass.set(false); for (const k of ['memo', 'plate', 'call', 'stop', 'sig', 'watching']) el[k].hidden = true; }
     app.classList.toggle('night', name === 'drive' && !!A.night);
     fit();
   }
   function openOver(name, html, dim) {
     if (!A.stack.includes(name)) A.stack.push(name);
-    over.innerHTML = html; over.className = dim ? 'dim' : ''; over.hidden = false; over.scrollTop = 0;
+    over.innerHTML = html; NK.softAll(over); over.className = dim ? 'dim' : ''; over.hidden = false; over.scrollTop = 0;
     const f = $('.btn.main, .rb', over); if (f) f.focus({ preventScroll: true });
   }
   const DRAW = {
@@ -102,7 +102,7 @@
   function begin(kind) {
     if (!A.ready) { A.pend = kind; const L = $('.load'); if (L) L.textContent = 'まもなく出発します。' + L.textContent; return; }
     const d = A.d, run = A.run; A.pend = null; A.hold = false; A.live = true; A.watch = kind === 'watch'; A.demo = A.watch ? new R.Demo(d) : null;
-    A.night = A.stage.P0.night > 0.8; A.cam = 'cab'; A.mel = false; A.paused = false; A.hint = ''; A.hintT = 0; A.cardOn = false; A.queue = []; A.plateT = 0; A.callT = 0; A.bubT = 0; A.doneT = 0; A.pose = ''; A.look = ''; A.cardK = ''; A.tip = null; A.lockT = 0; bub.hidden = true;
+    A.night = A.stage.P0.night > 0.8; A.cam = 'cab'; A.mel = false; A.paused = false; A.hint = ''; A.coach = new R.Coach(d); el.memo.hidden = true; A.cardOn = false; A.queue = []; A.plateT = 0; A.callT = 0; A.bubT = 0; A.doneT = 0; A.pose = ''; A.look = ''; A.cardK = ''; A.tip = null; A.lockT = 0; for (const k of ['plate', 'call']) el[k].hidden = true; bub.hidden = true;
     show('drive'); glass.set(run.weather === 'rain'); lever.sync(-4); lever.force(null); el['b-cam'] = $('#b-cam');
     $('#rib').classList.toggle('plain', !d.mode.ribbon); $('#ribbon').hidden = !d.mode.ribbon; el.card.hidden = d.mode.ribbon; el.watching.hidden = !A.watch;
     fit(); snd.bgm('drive');
@@ -111,7 +111,7 @@
   }
 
   /* ───────── 運転中のお知らせ ───────── */
-  function plate(t, sec, warn) { el.plate.hidden = true; void el.plate.offsetWidth; el.plate.textContent = t; el.plate.className = warn ? 'warn' : ''; el.plate.hidden = false; A.plateT = sec || 2.6; }
+  function plate(t, sec, warn) { el.plate.hidden = true; void el.plate.offsetWidth; el.plate.textContent = NK.soft(t); el.plate.className = warn ? 'warn' : ''; el.plate.hidden = false; A.plateT = sec || 2.6; }
   function call(t, go) { const b = $('b', el.call); el.call.hidden = true; void el.call.offsetWidth; b.textContent = t; el.call.className = go ? 'go' : ''; el.call.hidden = false; A.callT = go ? 1.5 : 1.35; }
   function bubble(t, sec) { bub.hidden = true; void bub.offsetWidth; bub.textContent = t; bub.hidden = false; A.bubT = sec || 1.9; }
   function shake() { el.cat.classList.remove('jolt'); void el.cat.offsetWidth; el.cat.classList.add('jolt'); }
@@ -137,7 +137,7 @@
     go(e) { snd.play('go'); call('発車!', true); el.stop.hidden = true; A.cardOn = false; void e; say('発車'); },
     jolt(e) { snd.play('stop', { u: e.u }); if (e.u > 1.7) shake(); },
     eb() { snd.play('eb'); },
-    notice(e) { snd.play('limit'); plate(`指令です。前の列車がおくれています。${e.st.name}から先の時刻を ${e.sec} 秒くり下げます`, 5.4); },
+    notice(e) { snd.play('limit'); plate(`前の列車がおくれています。${e.st.name}から先は ${e.sec} 秒おくれます`, 5.4); },
     ats(e) { snd.play('ats'); plate(e.why === 'signal' ? '信号の速度を超えました。自動でブレーキ' : '制限速度を超えました。自動でブレーキ', 3, true); },
     ats_end() { plate('ブレーキが戻りました', 1.6); },
     red() { snd.play('ats'); plate('停止信号を越えました。非常ブレーキ', 3.4, true); },
@@ -170,30 +170,19 @@
   }
 
   /* ───────── 先輩のメモ ───────── */
-  function hint(d) {
-    const V = d.V, dist = d.dist, n = d.notch, down = save.set.inv ? '上' : '下', up = save.set.inv ? '下' : '上', lim = d.limit;
-    if (d.state === 'dwell' || d.state === 'closing') return '';
-    if (d.state === 'ready') return d.asking ? '出発信号をたしかめて「ヨシ!」。' : 'ヨシ! 合図が出たら動けます。';
-    if (d.state !== 'run') return '';
-    if (V < 0.1 && dist > 0 && dist < 40) return `あと ${dist.toFixed(1)} m。P1 でそっと前へ。すぐ B1 へ。`;
-    if (d.force < 0) return '速すぎたので、自動でブレーキ中。N で待ちます。';
-    const need = (V * V) / (7.2 * Math.max(dist - 1, 0.5)), a = R.BRAKE[Math.max(0, -n)] + R.resistance(V) - R.gradeAccel(d.path.grade(d.train.x)), end = a > 0.05 ? (V * V) / (7.2 * a) : 1e9;
-    const nx = nextLimit(d);
-    if (dist < 900 && need > (d.rain ? 0.95 : 1.15) && V > 2) {
-      if (dist < 14 || V < 9) return end > dist + 1.2 ? 'もう少しだけ強く。' : 'もうすぐ。B1 へゆるめて「がくん」を消します。';
-      if (n > -2) return `ブレーキです。レバーを${up}へ、B3 くらいまで。`;
-      if (end > dist * 1.1) return '行きすぎそう。1 段つよく。';
-      if (end < dist * 0.86) return '手前で止まりそう。1 段ゆるめて。';
-      return 'ちょうどいい。点線の先が、魚に重なっています。';
-    }
-    if (nx && nx.d < 420 && (V * V - nx.v * nx.v) / (7.2 * Math.max(20, nx.d)) > 0.8 && n > -1) return `この先、制限 ${nx.v}。B2 で、ゆっくり落とします。`;
-    if (V < 24 && dist > 160 && n <= 0) return `レバーを${down}へ、1 段ずつ。急ぐと、もなかが起きます。`;
-    if (n > 0 && V < Math.min(lim, d.target.cap) - 7) return `いい調子。${Math.floor(Math.min(lim, d.target.cap) / 5) * 5} km/h くらいまで出します。`;
-    if (n > 0) return 'もう十分です。N に戻して、すべらせます。';
-    if (n < 0 && V <= lim) return 'ブレーキはもう大丈夫。N に戻します。';
-    if (V < Math.min(lim, d.target.cap) - 16 && dist > 420 && (!nx || nx.d > 300)) return '少し遅いです。P2 で足しましょう。';
-    return d.count.dist < 1500 ? 'N ですべらせます。オレンジの帯が肉球に届いたら、ブレーキ。' : '';
-  }
+  // 何を言うかは rail.js の Coach が決める。ここは言いまわしだけ
+  const UP = () => (save.set.inv ? '下' : '上'), DOWN = () => (save.set.inv ? '上' : '下'), NN = (c) => R.notchName(c.n);
+  const MEMO = {
+    ask: () => '出発信号をたしかめて「ヨシ!」。', wait: () => 'ヨシ! 合図が出たら動けます。',
+    go: () => `レバーを${DOWN()}へ、1 段ずつ。急ぐと、もなかが起きます。`, more: (c) => `いい調子。${Math.round(c.v / 5) * 5} km/h くらいまで出します。`,
+    coast: () => 'もう十分です。N に戻して、すべらせます。', coasting: () => 'N ですべらせます。オレンジの帯が肉球に届いたら、ブレーキ。',
+    add: (c) => `少し遅いです。${NN(c)} で足しましょう。`, climb: (c) => `上り坂です。${NN(c)} で登ります。`, descend: (c) => `下り坂です。${NN(c)} でおさえます。`,
+    limit: (c) => `この先、制限 ${c.v}。${NN(c)} で、ゆっくり落とします。`, early: () => '早く着きそうです。B1 で少し落とします。', release: () => 'ブレーキはもう大丈夫。N に戻します。',
+    auto: () => '速すぎたので、自動でブレーキ中。N で待ちます。', red: (c) => `この先、停止信号。${NN(c)} で、手前に止まります。`, stay: () => '信号が変わるまで、ここで待ちます。',
+    brake: (c) => `ブレーキです。レバーを${UP()}へ、${NN(c)} まで。`, harder: (c) => `行きすぎそう。${NN(c)} へつよめます。`, softer: (c) => `手前で止まりそう。${NN(c)} へゆるめます。`, keep: () => 'ちょうどいい。点線の先が、魚に重なっています。',
+    ease: () => 'もうすぐ。B1 へゆるめて「がくん」を消します。', soon: () => 'B1 のまま、そっと止まります。', loose: () => 'まだ手前です。N へゆるめます。', almost: (c) => `あと ${c.m.toFixed(1)} m。そのまま、すべらせます。`,
+    creep: (c) => `あと ${c.m.toFixed(1)} m。P1 でそっと前へ。すぐ B1 へ。`, late: () => '行きすぎです。B2 で止めます。',
+  };
   function nextLimit(d) { let b = null; for (const c of d.constraints(620)) if (c.d > 0 && c.v < Math.min(d.limit, 200) && (!b || c.d < b.d - 1 || (c.d < b.d + 1 && c.v < b.v))) { b = c; break; } return b; }
 
   /* ───────── 毎コマの表示 ───────── */
@@ -225,8 +214,10 @@
     el.watching.hidden = !A.watch || (A.wide && A.cardOn);
     if (A.cardOn && A.depT) { const w = Math.max(0, Math.ceil(d.stops[d.cur].dep - d.clock)); text(A.depT, `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`); A.depB.disabled = st !== 'dwell' || d.closeAt - d.clock < 2; }
     // メモ
-    let h = ''; if (A.tip) { A.tip[1] -= dt; h = A.tip[0]; if (A.tip[1] <= 0) A.tip = null; const t = d.things.find((q) => q.state === 'wait' && q.x > d.train.x); if (!t) A.tip = null; } else if (d.mode.hint && !A.demo) h = hint(d);
-    A.hintT -= dt; if (h !== A.hint && (A.hintT <= 0 || !h)) { A.hint = h; A.hintT = 1.5; el.memo.hidden = true; if (h) { void el.memo.offsetWidth; el.memo.textContent = h; el.memo.hidden = false; } }
+    const c = d.mode.hint && !A.demo ? A.coach.step(dt) : null; let h = c ? MEMO[c.id](c) : '', key = c ? c.id + c.n : '';
+    lever.tip(c && c.n !== undefined && c.n !== d.notch ? c.n : null);
+    if (A.tip) { A.tip[1] -= dt; h = key = A.tip[0]; if (A.tip[1] <= 0 || !d.things.some((q) => q.state === 'wait' && q.x > d.train.x)) A.tip = null; }
+    if (key !== A.hint) { A.hint = key; el.memo.hidden = true; if (h) { void el.memo.offsetWidth; text(el.memo, NK.soft(h)); el.memo.hidden = false; } } else if (h) text(el.memo, NK.soft(h));
     for (const [t, n] of [['plateT', el.plate], ['callT', el.call], ['bubT', bub]]) if (A[t] > 0) { A[t] -= dt; if (A[t] <= 0) n.hidden = true; }
     if (A.lockT > 0) A.lockT -= dt;
   }

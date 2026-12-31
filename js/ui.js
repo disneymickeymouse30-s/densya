@@ -13,6 +13,16 @@
   const S = R.STATIONS;
   let uid = 0;
 
+  /* ───────── 文節で折り返す ───────── */
+  const JOIN = /(この|その|もう|行き|待ち|上り|下り|乗り|お|から(?=\u200b先))\u200b(?=[一-龠])/g;
+  /** 「、」「。」のあとと、かなから漢字や記号に変わるところだけで行を変えてよいことにする(見えない空白をはさむ) */
+  const soft = (t) => t.replace(/[、。!?](?=[^、。!?」)\s])|[ぁ-ん](?=[^ぁ-んー、。!?」)\s…])/g, '$&\u200b').replace(JOIN, '$1')
+    .replace(/」(?=[ぁ-ん])/g, '」\u2060').replace(/(\d) (?=[a-zぁ-ん一-龠])|([NPB]\d?|あと) (?=[ぁ-ん\d])/g, '$1$2\u00a0');
+  function softAll(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) L.push(w.currentNode);
+    for (const n of L) if (n.nodeValue.length > 9 && n.parentNode.closest('p,small,span') && !n.parentNode.closest('svg,.note')) n.nodeValue = soft(n.nodeValue);
+  }
+
   /* ───────── 便の挿し絵 ───────── */
   function vignette(run) {
     const id = 'v' + ++uid, { season, sky, weather } = run, night = sky === 'night', coast = Math.max(run.from, run.to) >= 6;
@@ -176,5 +186,5 @@
       <p class="fine">記録と設定は、この端末のブラウザにだけ保存します。</p></section>`;
   const pause = (o) => `<section class="sheet pause" role="dialog" aria-label="一時停止"><h1>一時停止</h1><p>${o.text}</p><button class="btn main" data-act="resume">${icon('play', 22)}<span>つづける</span></button><button class="btn" data-act="again">はじめから</button><div class="two"><button class="btn" data-act="howto">あそびかた</button><button class="btn" data-act="settings">設定</button></div><button class="btn" data-act="list">仕業表へもどる</button></section>`;
 
-  Object.assign(NK, { UI: { vignette, sign, list, beds, custom, customRun, brief, startCard, stopCard, diary, diaryLines, howto, settings, pause, posText, timeText, sleepWord, posWord, SEASON, SKY } });
+  Object.assign(NK, { soft, softAll, UI: { vignette, sign, list, beds, custom, customRun, brief, startCard, stopCard, diary, diaryLines, howto, settings, pause, posText, timeText, sleepWord, posWord, SEASON, SKY } });
 })();
