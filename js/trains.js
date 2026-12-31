@@ -1,11 +1,11 @@
 /*
- * trains.js  動くもの: 222 形電車、信号の灯り、手をふる子、シカ、カモメ
+ * trains.js  動くもの: 89 形電車、信号の灯り、手をふる子、シカ、カモメ
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const T = window.THREE, R = window.Rail;
-  const { KIND, Mesher, rng, shade, P } = NK;
+  const { KIND, Mesher, rng, shade, P } = PG;
 
   const CAR = 18, BODY = 17.62, HW = 1.4, Y0 = 0.95, Y1 = 3.55;
   const DOOR_U = [150 / 1024, 0.5, 874 / 1024];
@@ -19,11 +19,12 @@
     const roof = flat(uv.roof), dark = flat(uv.dark), body = flat(uv.body);
     const zf = -BODY / 2, zr = BODY / 2;
     const taperF = kind === 'front', taperR = kind === 'rear';
-    const n = 12;
+    // 1 両が 1 匹のパグ。最後尾だけは、顔のある側が頭になるように左右の絵を入れかえる
+    const n = 12, sideR = taperR ? uv.side1 : uv.side0, sideL = taperR ? uv.side0 : uv.side1;
     for (let i = 0; i < n; i++) {
       const a = i / n, b = (i + 1) / n, za = zf + BODY * a, zb = zf + BODY * b;
-      t.quad([[HW, Y0, zb], [HW, Y0, za], [HW, Y1, za], [HW, Y1, zb]], W, Q(uv.side0, 1 - b, 1 - a));
-      t.quad([[-HW, Y0, za], [-HW, Y0, zb], [-HW, Y1, zb], [-HW, Y1, za]], W, Q(uv.side1, a, b));
+      t.quad([[HW, Y0, zb], [HW, Y0, za], [HW, Y1, za], [HW, Y1, zb]], W, Q(sideR, 1 - b, 1 - a));
+      t.quad([[-HW, Y0, za], [-HW, Y0, zb], [-HW, Y1, zb], [-HW, Y1, za]], W, Q(sideL, a, b));
     }
     // 屋根
     const prof = [[HW, Y1], [HW * 0.93, Y1 + 0.17], [HW * 0.72, Y1 + 0.3], [0, Y1 + 0.38], [-HW * 0.72, Y1 + 0.3], [-HW * 0.93, Y1 + 0.17], [-HW, Y1]];
@@ -72,8 +73,8 @@
   }
   function boxUV(t, x, y, z, w, h, d, col, uv) {
     const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y + h, lo = shade(col, 0.7);
-    t.quad([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [lo, lo, NK.rgb(col), NK.rgb(col)], uv); t.quad([[x1, y, z0], [x0, y, z0], [x0, y1, z0], [x1, y1, z0]], [lo, lo, NK.rgb(col), NK.rgb(col)], uv);
-    t.quad([[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [lo, lo, NK.rgb(col), NK.rgb(col)], uv); t.quad([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [lo, lo, NK.rgb(col), NK.rgb(col)], uv);
+    t.quad([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [lo, lo, PG.rgb(col), PG.rgb(col)], uv); t.quad([[x1, y, z0], [x0, y, z0], [x0, y1, z0], [x1, y1, z0]], [lo, lo, PG.rgb(col), PG.rgb(col)], uv);
+    t.quad([[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [lo, lo, PG.rgb(col), PG.rgb(col)], uv); t.quad([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [lo, lo, PG.rgb(col), PG.rgb(col)], uv);
     t.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], col, uv);
   }
   function beamUV(t, a, b, w, col, uv) {
@@ -114,7 +115,7 @@
       const q = (y0, y1, c0, c1, k) => {
         m.fx(k ? KIND.GLOW : KIND.GLOW, 0.42);
         const f = [[X, y0, zc + s * w], [X, y0, zc - s * w], [X, y1, zc - s * w], [X, y1, zc + s * w]], n0 = m.n;
-        m.quad(f, [NK.rgb(c0), NK.rgb(c0), NK.rgb(c1), NK.rgb(c1)]);
+        m.quad(f, [PG.rgb(c0), PG.rgb(c0), PG.rgb(c1), PG.rgb(c1)]);
         for (let i = n0; i < m.n; i++) bd.push(zc, s);
       };
       q(1.05, 1.35, '#8c7a62', '#c9b48e'); q(1.35, 1.9, '#d8c49a', '#efe0ba'); q(1.9, 2.72, '#8fb0b8', '#cfe2e2'); q(2.72, 3.16, '#f3e8cc', '#fff8e4');
@@ -129,15 +130,15 @@
     /** o = {own: 自分の列車か} */
     constructor(name, sc, aniso, o) {
       const U = sc.U;
-      const coat = coats[name] || (coats[name] = NK.makeCoat(name, aniso));
+      const coat = coats[name] || (coats[name] = PG.makeCoat(name, aniso));
       this.o = o || {};
       this.group = new T.Group(); this.cars = []; this.uDoor = { value: new T.Vector2(0, 0) };
-      const mat = NK.makeMaterial(U, { map: coat.tex, key: 't' });
+      const mat = PG.makeMaterial(U, { map: coat.tex, key: 't' });
       this.mats = [mat];
       const geo = coat.geo || (coat.geo = { front: carGeometry(coat, 'front'), mid: carGeometry(coat, 'mid'), rear: carGeometry(coat, 'rear') });
-      const doorMat = this.o.own ? NK.makeMaterial(U, { key: 'd', extra: { uDoor: this.uDoor }, vhead: 'attribute vec2 bd; uniform vec2 uDoor;', vmain: 'float dO = bd.y > 0. ? uDoor.x : uDoor.y; transformed.z = mix(bd.x, transformed.z, dO); if (dO < .01) transformed = vec3(0., 1.5, 0.);' }) : null;
+      const doorMat = this.o.own ? PG.makeMaterial(U, { key: 'd', extra: { uDoor: this.uDoor }, vhead: 'attribute vec2 bd; uniform vec2 uDoor;', vmain: 'float dO = bd.y > 0. ? uDoor.x : uDoor.y; transformed.z = mix(bd.x, transformed.z, dO); if (dO < .01) transformed = vec3(0., 1.5, 0.);' }) : null;
       if (doorMat) this.mats.push(doorMat);
-      const lm = (m) => { const g = new T.Group(); g.add(new T.Mesh(m.build(), sc.mat)); g.add(NK.glowPoints(m.glows, sc.glowMat)); return g; };
+      const lm = (m) => { const g = new T.Group(); g.add(new T.Mesh(m.build(), sc.mat)); g.add(PG.glowPoints(m.glows, sc.glowMat)); return g; };
       ['front', 'mid', 'rear'].forEach((k) => {
         const c = new T.Group(), b = new T.Mesh(geo[k], mat);
         b.castShadow = b.receiveShadow = true; c.add(b);
@@ -178,7 +179,7 @@
       this.base = sig.map((g) => {
         const s = path.s(g.x), tun = line.inTunnel(s), o = line.pose(s, -dir * (tun ? 4.05 : 4.85), 0), psi = o.psi + (dir > 0 ? 0 : Math.PI);
         // 手前(+z)へ 0.05 出す
-        return [o.x - Math.sin(psi) * 0.05, o.y + NK.SIGNAL_Y + 0.2, o.z + Math.cos(psi) * 0.05, psi];
+        return [o.x - Math.sin(psi) * 0.05, o.y + PG.SIGNAL_Y + 0.2, o.z + Math.cos(psi) * 0.05, psi];
       });
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('col', new T.BufferAttribute(col, 3));
@@ -212,7 +213,7 @@
   }
 
   /* ───────── 手をふる子とシカ ───────── */
-  function kit(sc, seed) { const k = new NK.Kit(sc, seed); k.m.at(0, 0, 0, 0); k.t.at(0, 0, 0, 0); return k; }
+  function kit(sc, seed) { const k = new PG.Kit(sc, seed); k.m.at(0, 0, 0, 0); k.t.at(0, 0, 0, 0); return k; }
   class Kid {
     constructor(sc) {
       this.group = new T.Group();
@@ -265,5 +266,5 @@
     }
   }
 
-  Object.assign(NK, { TrainModel, Lamps, Kid, Deer, Gulls, CAR_LEN: CAR });
+  Object.assign(PG, { TrainModel, Lamps, Kid, Deer, Gulls, CAR_LEN: CAR });
 })();

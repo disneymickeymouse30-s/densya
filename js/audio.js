@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -13,15 +13,15 @@
 
   /* 発車メロディ: "音:拍" を並べる。- は休み */
   const MELODY = {
-    suzumi: [0.21, 'G5:1 E6:1 C6:1 A5:1 D6:1 F6:1 G5:1 B5:1 D6:1 G6:1 E6:1 C6:3'],
-    shima: [0.17, 'A4:1 C5:1 D5:1 E5:2 G5:1 E5:1 D5:1 A5:2 G5:1 E5:1 C6:1 A5:1 G5:1 A5:3'],
-    mike: [0.19, 'D5:1 A5:1 F#5:1 D6:1 B5:1 G5:1 E5:1 C#6:1 A5:2 E6:1 F#6:1 D6:3'],
+    kubiwa: [0.21, 'G5:1 E6:1 C6:1 A5:1 D6:1 F6:1 G5:1 B5:1 D6:1 G6:1 E6:1 C6:3'],
+    shiwa: [0.17, 'A4:1 C5:1 D5:1 E5:2 G5:1 E5:1 D5:1 A5:2 G5:1 E5:1 C6:1 A5:1 G5:1 A5:3'],
+    taremimi: [0.19, 'D5:1 A5:1 F#5:1 D6:1 B5:1 G5:1 E5:1 C#6:1 A5:2 E6:1 F#6:1 D6:3'],
     hinata: [0.2, 'F5:1 A5:1 C6:2 A5:1 Bb5:1 D6:2 C6:1 G5:1 A5:1 Bb5:1 C6:1 F6:3'],
-    tsume: [0.16, 'G5:1 -:1 G5:1 D5:2 -:1 A5:1 -:1 A5:1 E5:2 -:1 B5:1 C6:1 B5:1 A5:1 F#5:1 G5:3'],
-    maruo: [0.27, 'E5:2 B4:1 C#5:1 E5:2 G#5:2 F#5:1 E5:1 A5:2 G#5:1 B5:1 E5:3'],
-    kobako: [0.2, 'B4:1 E5:1 G#5:1 F#5:2 C#6:1 B5:1 G#5:1 E5:1 F#5:1 A5:1 G#5:1 E6:3'],
-    katsuo: [0.18, 'C5:2 E5:1 G5:2 A5:1 E5:2 D5:1 F5:2 A5:1 C6:2 B5:1 G5:2 E5:1 C6:3'],
-    nekome: [0.24, 'Eb5:1 Bb5:1 G5:1 D6:2 C6:1 Ab5:1 F5:1 Bb5:2 G5:1 C6:1 D6:1 Eb6:1 Bb5:1 Eb6:4'],
+    anahori: [0.16, 'G5:1 -:1 G5:1 D5:2 -:1 A5:1 -:1 A5:1 E5:2 -:1 B5:1 C6:1 B5:1 A5:1 F#5:1 G5:3'],
+    makio: [0.27, 'E5:2 B4:1 C#5:1 E5:2 G#5:2 F#5:1 E5:1 A5:2 G#5:1 B5:1 E5:3'],
+    oteura: [0.2, 'B4:1 E5:1 G#5:1 F#5:2 C#6:1 B5:1 G#5:1 E5:1 F#5:1 A5:1 G#5:1 E6:3'],
+    sasami: [0.18, 'C5:2 E5:1 G5:2 A5:1 E5:2 D5:1 F5:2 A5:1 C6:2 B5:1 G5:2 E5:1 C6:3'],
+    kurohana: [0.24, 'Eb5:1 Bb5:1 G5:1 D6:2 C6:1 Ab5:1 F5:1 Bb5:2 G5:1 C6:1 D6:1 Eb6:1 Bb5:1 Eb6:4'],
   };
   /* BGM: 和音(1 小節ずつ)と旋律 */
   const SONG = {
@@ -39,20 +39,26 @@
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         const c = (this.ctx = ctx || new AC({ latencyHint: 'interactive' }));
-        this.build(c);
+        this.build(c, !!ctx);
         if (c.state === 'suspended' && c.resume) { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
       } catch (e) { this.ctx = null; this.dead = true; }
     }
-    build(c) {
+    /** 重い下ごしらえ(残響、いびき、声)は後まわしにして、はじめの一押しを待たせない。now は画面なしで書き出すとき */
+    build(c, now) {
+      const later = (ms, f) => { if (now) f(); else setTimeout(() => { if (c.state !== 'closed') f(); }, ms); };
       const G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
       this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.knee.value = 12; this.comp.ratio.value = 5; this.comp.attack.value = 0.004; this.comp.release.value = 0.2; this.comp.connect(c.destination);
       this.master = G(1, this.comp);
       this.se = G(this.vol.se, this.master); this.train = G(1, this.se); this.env = G(1, this.se); this.fx = G(1, this.se);
       this.music = G(this.vol.bgm, this.master); this.jingle = G(0.9, this.se);
       // 残響(トンネルと駅)
-      const n = Math.floor(c.sampleRate * 1.7), ir = c.createBuffer(2, n, c.sampleRate);
-      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6) * Math.exp(-i / (c.sampleRate * 0.55)); }
-      this.rev = c.createConvolver(); this.rev.buffer = ir; this.wet = G(0.05, this.master); this.rev.connect(this.wet); this.se.connect(this.rev);
+      this.rev = c.createConvolver(); this.wet = G(0.05, this.master);
+      later(400, () => {
+        const n = Math.floor(c.sampleRate * 1.7), ir = c.createBuffer(2, n, c.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6) * Math.exp(-i / (c.sampleRate * 0.55)); }
+        this.rev.buffer = ir;
+      });
+      this.rev.connect(this.wet); this.se.connect(this.rev);
       this.mrev = G(0.16, this.rev); this.music.connect(this.mrev);
       // 雑音の元
       const L = c.sampleRate * 3, nb = c.createBuffer(1, L, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1;
@@ -60,11 +66,12 @@
       const loop = (type, f, q, to) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; const g = G(0, to); s.connect(b); b.connect(g); s.start(0, Math.random() * 2); return { b, g: g.gain, f: b.frequency, s }; };
       this.roll = loop('lowpass', 240, 0.6, this.train); this.hiss = loop('bandpass', 2100, 0.5, this.train); this.boom = loop('bandpass', 130, 1.1, this.train);
       this.squeal = loop('bandpass', 2700, 26, this.train); this.brk = loop('bandpass', 1180, 14, this.train); this.brk2 = loop('bandpass', 420, 1.2, this.train);
-      this.rainN = loop('highpass', 2600, 0.4, this.env); this.rain2 = loop('bandpass', 640, 0.6, this.env); this.wave = loop('lowpass', 520, 0.4, this.env); this.cica = loop('bandpass', 5200, 5, this.env); this.wind = loop('bandpass', 340, 1.4, this.env); this.purr = loop('lowpass', 170, 0.9, this.fx);
+      this.rainN = loop('highpass', 2600, 0.4, this.env); this.rain2 = loop('bandpass', 640, 0.6, this.env); this.wave = loop('lowpass', 520, 0.4, this.env); this.cica = loop('bandpass', 5200, 5, this.env); this.wind = loop('bandpass', 340, 1.4, this.env);
       const am = (g, f, depth) => { const o = c.createOscillator(), k = G(depth); o.frequency.value = f; const m = c.createGain(); m.gain.value = 1 - depth; o.connect(k); k.connect(m.gain); o.start(); return m; };
-      // セミと寝息に、うなりを付ける
+      // セミに、うなりを付ける
       { const m = am(null, 15, 0.45); this.cica.b.disconnect(); this.cica.b.connect(m); const g = G(0, this.env); m.connect(g); this.cica.g = g.gain; }
-      { const m = am(null, 24, 0.5), m2 = am(null, 0.42, 0.4); this.purr.b.disconnect(); this.purr.b.connect(m); m.connect(m2); const g = G(0, this.fx); m2.connect(g); this.purr.g = g.gain; }
+      // もなかのいびき。4 回ぶんの寝息を焼いて、くり返す
+      { const g = G(0, this.fx); this.zzz = { g: g.gain }; later(800, () => { const b = c.createBufferSource(); b.buffer = this.snore(); b.loop = true; b.connect(g); b.start(); }); }
       // 電動機とインバーター
       const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
       const mf = c.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 900; mf.Q.value = 1.2; this.motG = G(0, this.train); mf.connect(this.motG); this.mf = mf;
@@ -75,10 +82,41 @@
         tick: this.bake(0.05, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 260) * 0.8 + Math.sin(6.283 * 1450 * t) * Math.exp(-t * 170) * 0.5 + Math.sin(6.283 * 210 * t) * Math.exp(-t * 80) * 0.6),
         thud: this.bake(0.3, (t) => Math.sin(6.283 * (88 - 70 * t) * t) * Math.exp(-t * 15) + (Math.random() * 2 - 1) * Math.exp(-t * 60) * 0.35),
         slap: this.bake(0.12, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 75) * Math.min(1, t * 2500)) };
+      // ブヒッ(鼻を鳴らす)と、ワフッ(かすれた声)
+      later(1200, () => {
+        this.S.snort = this.voice(0.3, (t) => { const k = t / 0.3; return { e: Math.min(1, t / 0.03) * Math.min(1, (0.3 - t) / 0.05), p: 120 + 90 * k, v: 0.5, n: 0.9, f: 38 + 34 * k, k: 0.95, a: 430 + 620 * k, b: 1500 + 500 * k }; });
+        this.S.bark = this.voice(0.26, (t) => { const k = Math.sin(Math.PI * Math.min(1, t / 0.17)); return { e: Math.min(1, t / 0.009) * (t < 0.1 ? 1 : Math.exp(-(t - 0.1) * 26)), p: 270 + 250 * k, v: 1, n: 0.42, f: 82, k: 0.42, a: 620 + 560 * k, b: 2150 }; });
+      });
     }
     bake(sec, f) { const c = this.ctx, n = Math.floor(sec * c.sampleRate), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = f(i / c.sampleRate); return b; }
+    /** パグの声。地声(p の高さ)と息を、のどの震え(f の速さ、k の深さ)で刻み、口の形(a と b の共鳴)に通す */
+    voice(sec, f, rate) {
+      const c = this.ctx, sr = rate || c.sampleRate, n = Math.floor(sec * sr), buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0), r1 = Math.exp((-Math.PI * 210) / sr), r2 = Math.exp((-Math.PI * 420) / sr);
+      let P = 0, F = 0, j = 0, a1 = 0, a2 = 0, b1 = 0, b2 = 0, top = 1e-6, q = null, ca = 0, cb = 0;
+      for (let i = 0; i < n; i++) {
+        if (i % 32 === 0) { q = f(i / sr); ca = 2 * r1 * Math.cos((6.283 * q.a) / sr); cb = 2 * r2 * Math.cos((6.283 * q.b) / sr); j = j * 0.7 + (Math.random() - 0.5) * 0.09; }
+        if (q.e <= 0.0005) { a1 *= 0.99; a2 *= 0.99; b1 *= 0.99; b2 *= 0.99; d[i] = a1 * 0.02; continue; }
+        P = (P + (q.p * (1 + j)) / sr) % 1; F = (F + (q.f * (1 + j * 1.6)) / sr) % 1;
+        const x = (q.v * (Math.pow(1 - P, 3) - 0.25) + q.n * (Math.random() - 0.5)) * (1 - q.k + q.k * Math.exp(-F * 5.2) * Math.min(1, F * 26)) * q.e;
+        const y = x * (1 - r1) * 2 + ca * a1 - r1 * r1 * a2; a2 = a1; a1 = y; const z = x * (1 - r2) * 2 + cb * b1 - r2 * r2 * b2; b2 = b1; b1 = z;
+        d[i] = y + z * 0.5 + x * 0.03; top = Math.max(top, Math.abs(d[i]));
+      }
+      for (let i = 0; i < n; i++) d[i] *= 0.9 / top;
+      return buf;
+    }
+    /** 吸って「グゥー」、吐いて「プスー」。1 回 3.4 秒。3 回目は小さく、4 回目は最後に鼻が鳴る */
+    snore() {
+      const T = 3.4, V = [1, 0.8, 0.42, 1], bell = (t, a, b, up, dn) => (t <= a || t >= b ? 0 : Math.min(1, (t - a) / up) * Math.min(1, (b - t) / dn));
+      return this.voice(T * 4, (t) => {
+        const i = Math.min(3, Math.floor(t / T)), u = t - i * T, w = V[i];
+        const inn = bell(u, 0.1, 1.25, 0.45, 0.16), out = bell(u, 1.5, 2.5, 0.12, 0.8), nose = i === 3 ? bell(u, 2.75, 2.98, 0.03, 0.05) : 0;
+        if (nose) return { e: nose * 0.8, p: 130, v: 0.4, n: 0.9, f: 46, k: 0.95, a: 640, b: 1500 };
+        if (inn) return { e: inn * w, p: 74 + 10 * u, v: 0.5, n: 0.8, f: 23 + 6 * u, k: 0.92, a: 260 + 150 * u, b: 880 };
+        return { e: out * w * 0.34, p: 100, v: 0, n: 1, f: 11, k: 0.35, a: 700, b: 2300 };
+      }, 22050);
+    }
     shot(buf, vol, o) {
-      const c = this.ctx; if (!c) return; o = o || {};
+      const c = this.ctx; if (!c || !buf) return; o = o || {};
       const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = o.rate || 1; g.gain.value = vol; s.connect(g);
       if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); g.connect(p); p.connect(o.to || this.fx); } else g.connect(o.to || this.fx);
       s.start((o.at || c.currentTime) + (o.delay || 0));
@@ -103,12 +141,12 @@
       this.tone(f, at, d, vol, { to }); this.tone(f * 2.76, at, d * 0.32, vol * 0.34, { to }); this.tone(f * 5.4, at, 0.09, vol * 0.2, { to }); this.tone(f * 2, at, d * 0.6, vol * 0.16, { to });
     }
     /** 発車メロディの長さ(秒) */
-    len(id) { const [beat, q] = MELODY[id] || MELODY.suzumi; return q.split(' ').reduce((a, n) => a + Number(n.split(':')[1]), 0) * beat; }
+    len(id) { const [beat, q] = MELODY[id] || MELODY.kubiwa; return q.split(' ').reduce((a, n) => a + Number(n.split(':')[1]), 0) * beat; }
     /** 停車中は BGM を下げて、メロディを聞かせる */
     duck(on) { if (this.ducked === on || !this.ctx || !this.mb) return; this.ducked = on; this.mb.gain.setTargetAtTime(on ? 0.12 : this.want === 'drive' ? 0.62 : 1, this.ctx.currentTime, 0.5); }
     melody(id) {
       const c = this.ctx; if (!c) return 0;
-      const [beat, s] = MELODY[id] || MELODY.suzumi; let t = c.currentTime + 0.06;
+      const [beat, s] = MELODY[id] || MELODY.kubiwa; let t = c.currentTime + 0.06;
       for (const q of s.split(' ')) { const [n, b] = q.split(':'); if (n !== '-') { this.chime(midi(n), t, 0.2, { d: Math.max(0.7, b * beat * 2.2) }); this.chime(midi(n) - 12, t + 0.004, 0.06, { d: 0.6 }); } t += b * beat; }
       return t - c.currentTime;
     }
@@ -130,7 +168,7 @@
         case 'ats': for (let i = 0; i < 6; i++) { this.tone(1046, t + i * 0.2, 0.1, 0.1, { type: 'square' }); this.tone(1318, t + i * 0.2 + 0.1, 0.1, 0.08, { type: 'square' }); } this.puff(0.2, 0.9, 1700); break;
         case 'beep': this.tone(1568, t, 0.07, 0.06, { type: 'square' }); break;
         case 'limit': this.chime(83, t, 0.1, { to: this.fx, d: 0.4 }); this.chime(79, t + 0.13, 0.1, { to: this.fx, d: 0.6 }); break;
-        case 'meow': this.meow(t, o.soft); break;
+        case 'bark': this.bark(o.soft); break;
         case 'stamp': this.shot(this.S.thud, 0.5, { rate: 1.3 }); this.shot(this.S.slap, 0.16, { rate: 0.7 }); this.tone(hz(72 + (o.i || 0) * 2), t + 0.02, 0.5, 0.09, { type: 'triangle' }); break;
         case 'good': [72, 76, 79, 84].forEach((m, i) => this.chime(m, t + i * 0.085, 0.13, { to: this.fx })); break;
         case 'ok': [72, 76].forEach((m, i) => this.chime(m, t + i * 0.1, 0.12, { to: this.fx })); break;
@@ -145,13 +183,11 @@
       }
     }
     hornBus() { if (!this.hb) { const b = this.ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = 1900; b.Q.value = 0.8; b.connect(this.fx); this.hb = b; } return this.hb; }
-    meow(t, soft) {
-      const c = this.ctx, d = soft ? 0.34 : 0.62, o = c.createOscillator(), b = c.createBiquadFilter(), b2 = c.createBiquadFilter(), g = c.createGain(), v = soft ? 0.1 : 0.2;
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(430, t); o.frequency.linearRampToValueAtTime(soft ? 640 : 820, t + d * 0.32); o.frequency.linearRampToValueAtTime(soft ? 560 : 420, t + d);
-      b.type = 'bandpass'; b.Q.value = 3.2; b.frequency.setValueAtTime(620, t); b.frequency.linearRampToValueAtTime(1750, t + d * 0.36); b.frequency.linearRampToValueAtTime(720, t + d);
-      b2.type = 'bandpass'; b2.Q.value = 5; b2.frequency.value = 2700; const g2 = c.createGain(); g2.gain.value = 0.3;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.05); g.gain.setValueAtTime(v, t + d * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(b); o.connect(b2); b2.connect(g2); g2.connect(g); b.connect(g); g.connect(this.fx); o.start(t); o.stop(t + d + 0.05);
+    /** 起きた「ブヒッ、ワフッ」。soft は、寝ぼけた鼻息だけ */
+    bark(soft) {
+      const r = 0.94 + Math.random() * 0.14;
+      if (soft) { this.shot(this.S.snort, 0.15, { rate: r * 0.86 }); return; }
+      this.shot(this.S.snort, 0.28, { rate: r }); this.shot(this.S.bark, 0.36, { rate: r, delay: 0.27 });
     }
 
     /* ───────── 走行中の音。毎コマ呼ぶ ─────────
@@ -173,7 +209,7 @@
       const st = V < 1 ? 1 : 0.4, ns = q.season;
       S(this.rainN.g, m * (q.rain ? (tn ? 0 : 0.055) : 0), 0.3); S(this.rain2.g, m * (q.rain ? (tn ? 0 : 0.09) : 0), 0.3);
       S(this.wave.g, m * (q.coast && !tn ? (0.1 + 0.08 * Math.sin(now * 0.55) + 0.04 * Math.sin(now * 0.9 + 1)) * st : 0), 0.5); S(this.cica.g, m * (ns === 'summer' && !tn ? 0.1 * st * (0.75 + 0.25 * Math.sin(now * 0.31)) : 0), 0.4); S(this.wind.g, m * (ns === 'winter' && !tn ? 0.08 + 0.05 * Math.sin(now * 0.4) : 0.02 * vr), 0.6); S(this.wind.f, 300 + 90 * Math.sin(now * 0.23));
-      S(this.purr.g, m * (q.sleep > 78 ? 0.34 : 0) * (V < 45 ? 1 : 0.45), 0.5);
+      S(this.zzz.g, m * (q.sleep > 78 ? 0.12 : 0) * (V < 45 ? 1 : 0.5), 0.5);
       if (!m) return;
       // レールの継ぎ目。25 m ごとに「タタン」
       const v = V / 3.6;
@@ -218,5 +254,5 @@
     suspend(on) { this.paused2 = on; if (!this.ctx) return; if (on) this.ctx.suspend().catch(() => {}); else this.ctx.resume().catch(() => {}); }
   }
 
-  Object.assign(NK, { Sound, MELODY });
+  Object.assign(PG, { Sound, MELODY });
 })();

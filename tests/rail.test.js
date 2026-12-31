@@ -119,7 +119,7 @@ test('止まる直前にゆるめると、衝動が小さい', () => {
 
 test('もなかは急なブレーキで起き、段階を踏めば眠り続ける', () => {
   const feel = (f) => {
-    const t = new R.Train(), c = new R.Cat(1);
+    const t = new R.Train(), c = new R.Pug(1);
     t.v = 70 / 3.6;
     for (let time = 0; time < 40 && t.v > 0; time += DT) {
       t.step(DT, f(time, t), flat);
@@ -229,9 +229,9 @@ test('警笛で子どもが喜び、シカがよける。鳴らしすぎは眠�
   assert.equal(r.count.wave, 1);
   assert.equal(r.count.deer, 1);
   const d = new R.Drive(line, R.RUNS[0], { mode: 'normal' });
-  const before = d.cat.depth;
+  const before = d.pug.depth;
   for (let i = 0; i < 5; i++) d.horn();
-  assert.ok(d.cat.depth < before - 8);
+  assert.ok(d.pug.depth < before - 8);
 });
 
 test('停車中の待ち時間をとばしても、発車時刻は守られる', () => {

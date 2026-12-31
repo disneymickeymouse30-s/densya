@@ -7,8 +7,8 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
-  const { KIND, shade, mixc } = NK;
+  const PG = (window.PG = window.PG || {});
+  const { KIND, shade, mixc } = PG;
 
   /* ───────── 季節の色 ───────── */
   const SEASON = {
@@ -151,7 +151,7 @@
   P.sunflower = (k, h) => {
     const { m, r } = k;
     m.fx(KIND.SWAY, 0.05, r() * 6);
-    const g0 = NK.rgb('#4b7d30'), g1 = NK.rgb('#6fae48');
+    const g0 = PG.rgb('#4b7d30'), g1 = PG.rgb('#6fae48');
     m.blade(0, 0, 0, 0.04, 0, 0, h, 0, g0, g1);
     for (const y of [0.3, 0.45, 0.62]) for (const s of [-1, 1]) m.blade(0, h * y - 0.07, 0.02, 0, 0.1, s * 0.4, h * y + (r() - 0.3) * 0.16, 0.12, g0, g1);
     const R = r.r(0.25, 0.32), n = 11, cx = r.r(-0.05, 0.05), cz = 0.07, ny = 0.25, nz = 0.96;
@@ -160,8 +160,8 @@
       for (let i = 0; i < N; i++) { const a = (i / N) * 6.283, q = rad.length === 2 ? rad[i % 2] : rad[0]; m.vert(cx + Math.cos(a) * q, h + Math.sin(a) * q, z - (i % 2) * 0.02, 0, ny, nz, col[i % col.length]); }
       for (let i = 0; i < N; i++) { const p = b0 + i, q = b0 + ((i + 1) % N); m.tri(c, p, q); if (rad.length === 2) m.tri(c, q, p); }
     };
-    ring(cz, [R * 0.62, R], [NK.rgb('#f0a010'), NK.rgb('#ffd12e')], NK.rgb('#ffb70a'));
-    ring(cz + 0.03, [R * 0.46], [NK.rgb('#7a4a22')], NK.rgb('#4f2d14'));
+    ring(cz, [R * 0.62, R], [PG.rgb('#f0a010'), PG.rgb('#ffd12e')], PG.rgb('#ffb70a'));
+    ring(cz + 0.03, [R * 0.46], [PG.rgb('#7a4a22')], PG.rgb('#4f2d14'));
     m.fx(KIND.PLAIN);
   };
   /** 草むら(とがった葉を数枚) */
@@ -179,7 +179,7 @@
   P.flowers = (k, col, h, n) => {
     const { m, r } = k;
     m.fx(KIND.SWAY, 0.05, r() * 6);
-    const g0 = shade('#5f8f42', 0.7), g1 = NK.rgb('#5f8f42');
+    const g0 = shade('#5f8f42', 0.7), g1 = PG.rgb('#5f8f42');
     for (let i = 0; i < (n || 4); i++) {
       const x = r.r(-0.35, 0.35), z = r.r(-0.35, 0.35), y = h * r.r(0.75, 1.1), q = 0.085 + h * 0.055, t = r() * 6;
       m.blade(x, 0, z, Math.cos(t) * 0.035, Math.sin(t) * 0.035, x, y, z, g0, g1);
@@ -192,7 +192,7 @@
     const { m, r } = k;
     P.tuft(k, h * 0.7, '#b7a75e', 6);
     m.fx(KIND.SWAY, 0.12, r() * 6);
-    const a = NK.rgb('#b9a565'), b = NK.rgb('#e2d3a8'), c = NK.rgb('#fbf3dc');
+    const a = PG.rgb('#b9a565'), b = PG.rgb('#e2d3a8'), c = PG.rgb('#fbf3dc');
     for (let i = 0; i < 5; i++) {
       const t = r() * 6.283, cx = Math.cos(t), cz = Math.sin(t), q = h * r.r(0.8, 1.05), x = cx * q * 0.16, z = cz * q * 0.16;
       m.blade(0, 0, 0, -cz * 0.014, cx * 0.014, x, q, z, a, b);
@@ -455,29 +455,31 @@
     m.fx(KIND.PLAIN);
     for (let z = -L / 2; z <= L / 2 + 0.01; z += 3) for (let i = 0; i < n; i++) { const a = Math.PI * (i / n), b = Math.PI * ((i + 1) / n); m.beam(Math.cos(a) * (R + 0.03), Math.sin(a) * (R + 0.03) * 0.95, z, Math.cos(b) * (R + 0.03), Math.sin(b) * (R + 0.03) * 0.95, z, 0.06, 0.06, '#b9c0c0', [1, 1, 1, 1]); }
   };
-  /** 猫目岬の灯台。灯りの窓が猫の目の形 */
+  /** 黒鼻岬の灯台。フォーン色の丸屋根に、黒いたれ耳 */
   P.lighthouse = (k, h) => {
-    const m = k.m;
+    const m = k.m, FA = '#e6b274', BL = '#352d31';
     m.fx(KIND.PLAIN);
-    m.cyl(0, -3, 0, 4.4, 4.2, 3.8, 14, '#cfcabd'); m.box(-6.5, -0.5, 1, 7, 3.6, 5.6, '#f6f4ee', { win: [3, 1, 1007] }); m.hip(-6.5, 3.1, 1, 7, 1.5, 5.6, '#f0883a');
+    m.cyl(0, -3, 0, 4.4, 4.2, 3.8, 14, '#cfcabd'); m.box(-6.5, -0.5, 1, 7, 3.6, 5.6, '#f6f4ee', { win: [3, 1, 1007] }); m.hip(-6.5, 3.1, 1, 7, 1.5, 5.6, FA);
     const n = 5;
-    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, R = (t) => 3.1 - 1.15 * t; m.cyl(0, 0.8 + a * h, 0, R(a), R(b), h / n + 0.01, 16, i === 3 ? '#f0883a' : i === 1 ? '#26242b' : '#fbfaf6', { open: true }); }
+    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, R = (t) => 3.1 - 1.15 * t; m.cyl(0, 0.8 + a * h, 0, R(a), R(b), h / n + 0.01, 16, i === 3 ? BL : i === 1 ? FA : '#fdf6e8', { open: true }); }
     const y = 0.8 + h;
     m.cyl(0, y, 0, 2.9, 2.9, 0.35, 16, '#e9e6dd', { bottom: '#b9b5aa' }); m.cyl(0, y - 0.7, 0, 1.95, 2.9, 0.7, 16, '#d3cfc4', { open: true });
     for (let i = 0; i < 12; i++) { const t = (i / 12) * 6.283; m.beam(Math.cos(t) * 2.75, y + 0.3, Math.sin(t) * 2.75, Math.cos(t) * 2.75, y + 1.3, Math.sin(t) * 2.75, 0.07, 0.07, '#ffffff'); const u = ((i + 1) / 12) * 6.283; m.beam(Math.cos(t) * 2.75, y + 1.3, Math.sin(t) * 2.75, Math.cos(u) * 2.75, y + 1.3, Math.sin(u) * 2.75, 0.06, 0.06, '#ffffff'); }
     m.fx(KIND.GLASS, 1.6); m.cyl(0, y + 0.35, 0, 1.55, 1.55, 2.5, 12, '#ffe9a8', { open: true }); m.fx(KIND.GLOW, 1.2); m.cyl(0, y + 0.6, 0, 0.5, 0.5, 1.9, 8, '#ffd766'); m.fx(KIND.PLAIN);
-    for (let i = 0; i < 6; i++) { const t = (i / 6) * 6.283; m.beam(Math.cos(t) * 1.6, y + 0.35, Math.sin(t) * 1.6, Math.cos(t) * 1.6, y + 2.85, Math.sin(t) * 1.6, 0.1, 0.1, '#26242b'); }
-    m.cyl(0, y + 2.85, 0, 1.95, 0.25, 1.5, 14, '#26242b'); m.cyl(0, y + 4.3, 0, 0.22, 0.22, 0.5, 8, '#f0883a');
-    // 猫の耳のような風見
-    for (const s of [-1, 1]) m.cyl(s * 1.05, y + 3.15, 0, 0.5, 0.02, 1.15, 4, '#26242b', { open: true });
+    for (let i = 0; i < 6; i++) { const t = (i / 6) * 6.283; m.beam(Math.cos(t) * 1.6, y + 0.35, Math.sin(t) * 1.6, Math.cos(t) * 1.6, y + 2.85, Math.sin(t) * 1.6, 0.1, 0.1, BL); }
+    // 丸屋根が頭
+    m.cyl(0, y + 2.8, 0, 2.1, 2.1, 0.25, 16, BL); for (const [r0, r1, q, d] of [[2.05, 1.9, 3.05, 0.55], [1.9, 1.35, 3.6, 0.55], [1.35, 0.3, 4.15, 0.4]]) m.cyl(0, y + q, 0, r0, r1, d, 16, FA); m.cyl(0, y + 4.5, 0, 0.14, 0.1, 0.7, 8, BL);
+    // たれ耳。線路から見て左右に下がる
+    for (const s of [-1, 1]) { m.blob(s * 1.95, y + 3.35, 0, 0.42, 0.98, 0.78, BL, 3, { fine: true, jag: 0 }); m.blob(s * 1.62, y + 3.95, 0, 0.6, 0.36, 0.66, BL, 4, { fine: true, jag: 0 }); }
     m.glow(0, y + 1.6, 0, 16, '#ffe08a', 0);
     P.sign(k, 'cape', -6.5, 1.9, 3.85, 3.4, 1.02);
   };
-  P.fishRack = (k) => {
+  /** ささみを干す台 */
+  P.jerkyRack = (k) => {
     const { m, r } = k;
     m.fx(KIND.PLAIN);
     for (const x of [-1.6, 1.6]) { m.beam(x, 0, 0.5, x, 1.7, 0, 0.07, 0.07, '#8a6a45'); m.beam(x, 0, -0.5, x, 1.7, 0, 0.07, 0.07, '#8a6a45'); }
-    for (const y of [1.0, 1.65]) { m.beam(-1.8, y, 0, 1.8, y, 0, 0.05, 0.05, '#8a6a45'); for (let i = 0; i < 9; i++) { const x = -1.6 + i * 0.4; m.quad([[x - 0.12, y - 0.36, 0.03], [x + 0.12, y - 0.36, 0.03], [x + 0.14, y - 0.04, 0.03], [x - 0.14, y - 0.04, 0.03]], r.pick(['#d8b48a', '#c99a6a', '#e6cba6'])); m.quad([[x + 0.12, y - 0.36, -0.02], [x - 0.12, y - 0.36, -0.02], [x - 0.14, y - 0.04, -0.02], [x + 0.14, y - 0.04, -0.02]], '#b98a5a'); } }
+    for (const y of [1.0, 1.65]) { m.beam(-1.8, y, 0, 1.8, y, 0, 0.05, 0.05, '#8a6a45'); for (let i = 0; i < 9; i++) { const x = -1.6 + i * 0.4; m.quad([[x - 0.12, y - 0.36, 0.03], [x + 0.12, y - 0.36, 0.03], [x + 0.14, y - 0.04, 0.03], [x - 0.14, y - 0.04, 0.03]], r.pick(['#d8a06a', '#c4814a', '#e3b57f'])); m.quad([[x + 0.12, y - 0.36, -0.02], [x - 0.12, y - 0.36, -0.02], [x - 0.14, y - 0.04, -0.02], [x + 0.14, y - 0.04, -0.02]], '#b98a5a'); } }
   };
   P.parasol = (k) => {
     const { m, r } = k;
@@ -487,6 +489,6 @@
     m.box(0.9, 0.12, 0.4, 0.7, 0.1, 1.8, r.pick(['#ffffff', '#cfe8ee', '#ffd9b8']));
   };
 
-  Object.assign(NK, { P, SEASON, CAR_COLORS: CAR, ROOFS: ROOF, WALLS: WALL });
+  Object.assign(PG, { P, SEASON, CAR_COLORS: CAR, ROOFS: ROOF, WALLS: WALL });
   void mixc;
 })();

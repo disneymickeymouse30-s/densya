@@ -3,7 +3,7 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const R = window.Rail;
   const { clamp, lerp } = R;
   const INK = '#26242b', PAPER = '#fbfaf6', ORANGE = '#f0883a', SEA = '#12788f', RED = '#d23b2c';
@@ -11,7 +11,8 @@
 
   /* ───────── 小さな絵 ───────── */
   const st = (w) => `fill="none" stroke="currentColor" stroke-width="${w || 2.4}" stroke-linecap="round" stroke-linejoin="round"`;
-  const PAW = '<ellipse cx="12" cy="15.8" rx="5.4" ry="4.5"/><ellipse cx="4.6" cy="10.4" rx="2.2" ry="2.7" transform="rotate(-24 4.6 10.4)"/><ellipse cx="9.2" cy="6.2" rx="2.2" ry="2.9" transform="rotate(-8 9.2 6.2)"/><ellipse cx="14.8" cy="6.2" rx="2.2" ry="2.9" transform="rotate(8 14.8 6.2)"/><ellipse cx="19.4" cy="10.4" rx="2.2" ry="2.7" transform="rotate(24 19.4 10.4)"/>';
+  /** 犬の足あと。爪のあとが付く */
+  const PAW = '<path d="M12 12.2C14.7 12.2 15.8 14.400 17.200 16 19 18 18.300 21.100 15.600 21.400 14.200 21.600 13.300 20.900 12 20.900S9.800 21.600 8.400 21.400C5.700 21.100 5 18 6.800 16 8.200 14.400 9.300 12.200 12 12.200Z"/>' + [[4.7, 12.4, -26], [9.2, 8.4, -8], [14.8, 8.4, 8], [19.3, 12.4, 26]].map(([x, y, a]) => { const t = `transform="translate(${x} ${y}) rotate(${a})"`; return `<ellipse rx="2.100" ry="2.800" ${t}/><path d="M-.9-3.900Q-.8-5.900 0-6.900 .8-5.900 .9-3.900Z" ${t}/>`; }).join('');
   const ICON = {
     paw: `<g fill="currentColor">${PAW}</g>`,
     pause: '<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
@@ -20,7 +21,7 @@
     back: `<path d="M14.5 5L7.5 12l7 7" ${st(3)}/>`,
     gear: `<circle cx="12" cy="12" r="3.2" ${st()}/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" ${st(2.8)}/>`,
     book: `<path d="M12 6.4C9.8 4.7 6.6 4.3 3.4 4.9v13c3.2-.6 6.4-.2 8.6 1.5 2.2-1.7 5.4-2.1 8.6-1.5v-13c-3.2-.6-6.4-.2-8.6 1.5zM12 6.4v13" ${st(2.2)}/>`,
-    eye: `<path d="M2.6 12C5 7.6 8.3 5.6 12 5.6s7 2 9.4 6.4c-2.4 4.4-5.7 6.4-9.4 6.4S5 16.4 2.6 12z" ${st(2.2)}/><ellipse cx="12" cy="12" rx="1.7" ry="4.2" fill="currentColor"/>`,
+    eye: `<path d="M2.6 12C5 7.6 8.3 5.6 12 5.6s7 2 9.4 6.4c-2.4 4.4-5.7 6.4-9.4 6.4S5 16.4 2.6 12z" ${st(2.2)}/><circle cx="12" cy="12" r="3.500" fill="currentColor"/><circle cx="10.800" cy="10.700" r="1.100" fill="#fff"/>`,
     horn: `<path d="M3.4 10v4h3.2l6 4.4V5.6l-6 4.4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 9.2c1 1.7 1 3.9 0 5.6M19 6.8c2 3.1 2 7.3 0 10.4" ${st()}/>`,
     again: `<path d="M19.4 12a7.4 7.4 0 1 1-2.3-5.3M17.6 2.8v4.4h-4.4" ${st(2.6)}/>`,
     list: `<path d="M4 6.4h.01M8.6 6.4H20M4 12h.01M8.6 12H20M4 17.6h.01M8.6 17.6H20" ${st(2.6)}/>`,
@@ -45,8 +46,8 @@
       for (let v = 0; v <= 100; v += 5) { const a = dial(v), big = v % 20 === 0, p = at(76, a, cx, cy), q = at(big ? 64 : v % 10 ? 71 : 68, a, cx, cy); t += `<path d="M${p}L${q}" stroke-width="${big ? 4 : 2.2}"/>`; }
       let n = ''; for (let v = 0; v <= 100; v += 20) { const p = at(49, dial(v), cx, cy); if (v > 0 && v < 100) n += `<text x="${p[0]}" y="${(+p[1] + 7).toFixed(1)}">${v}</text>`; }
       el.innerHTML = `<svg viewBox="0 0 200 208" role="img" aria-label="速度計 km/h">
-        <g class="m-ear"><path d="M22 74L27 11Q28.500 4.500 34.500 8L76 33Z" fill="${INK}"/><path d="M178 74L173 11Q171.500 4.500 165.500 8L124 33Z" fill="${INK}"/><path class="ear" d="M35 53L36.800 21.500 58 34.500Z"/><path class="ear" d="M165 53L163.200 21.500 142 34.500Z"/></g>
-        <circle cx="100" cy="112" r="93" fill="${INK}"/><circle class="m-face" cx="100" cy="112" r="83"/>
+        <circle cx="100" cy="112" r="94" fill="${INK}"/><circle cx="100" cy="112" r="90.500" fill="#efc890"/><circle cx="100" cy="112" r="83.500" fill="${INK}"/><circle class="m-face" cx="100" cy="112" r="80"/>
+        ${[1, -1].map((s) => `<g class="m-ear" transform="translate(${s < 0 ? 200 : 0} 0) scale(${s} 1)"><path d="M73 22C61 7 41 2 26 10 10 19 2 44 4 75 4.600 83 12 85 17 78 24 67 28 56 39 45 49 35 62 31 73 22Z" fill="${INK}"/><path class="ear" d="M62 20C52 11 39 9.500 30 15 18 22 11 44 11 72 18 60 24 49 35 39 43 31 53 27 62 20Z"/></g>`).join('')}
         <path class="m-over" fill="none" stroke-width="8"/><g class="m-tick" fill="none" stroke-linecap="round">${t}</g><g class="m-num" text-anchor="middle">${n}</g>
         <path class="m-next" d="M100 26L93.500 40H106.500Z"/><path class="m-lim" d="M100 22L91 42H109Z"/>
         <text class="m-v" x="100" y="182" text-anchor="middle">0</text>
@@ -60,7 +61,7 @@
       this.a = damp(this.a, dial(V) / DEG, 16, dt);
       this.needle.setAttribute('transform', `rotate(${this.a.toFixed(2)} 100 112)`);
       const t = String(Math.floor(V + 0.02)); if (t !== this.t) this.v.textContent = this.t = t;
-      if (limit !== this.L) { this.L = limit; const l = Math.min(limit, 100); this.over.setAttribute('d', l < 100 ? arc(79, dial(l), dial(100), 100, 112) : ''); this.lim.setAttribute('transform', `rotate(${dial(l) / DEG} 100 112)`); }
+      if (limit !== this.L) { this.L = limit; const l = Math.min(limit, 100); this.over.setAttribute('d', l < 100 ? arc(76, dial(l), dial(100), 100, 112) : ''); this.lim.setAttribute('transform', `rotate(${dial(l) / DEG} 100 112)`); }
       if (next !== this.N) { this.N = next; this.next.style.display = next === null ? 'none' : ''; if (next !== null) this.next.setAttribute('transform', `rotate(${dial(next) / DEG} 100 112)`); }
       this.el.classList.toggle('hot', V > limit + 1.5);
     }
@@ -138,8 +139,8 @@
   }
 
   /* ───────── 停車リボン ───────── */
-  const FISH = new Path2D('M-15 0C-9-8 3-8 9-1L16-7C15-2 15 2 16 7L9 1C3 8-9 8-15 0Z');
-  const PAW2 = [[0, 3.6, 5.6, 4.7, 0], [-7.6, -2, 2.3, 2.9, -0.42], [-2.9, -6.4, 2.3, 3, -0.14], [2.9, -6.4, 2.3, 3, 0.14], [7.6, -2, 2.3, 2.9, 0.42]];
+  const BONE = 'M-7.500-2.900H7.500A4.300 4.300 0 1 1 13.400 0 4.300 4.300 0 1 1 7.500 2.900H-7.500A4.300 4.300 0 1 1-13.400 0 4.300 4.300 0 1 1-7.500-2.900Z', BONE2 = new Path2D(BONE);
+  const PAW2 = [[0, 4.4, 5.6, 4.3, 0], [-7.6, -0.6, 2.2, 2.9, -0.45], [-2.9, -4.8, 2.2, 3, -0.14], [2.9, -4.8, 2.2, 3, 0.14], [7.6, -0.6, 2.2, 2.9, 0.45], [-9.9, -4.9, 0.8, 1.7, -0.45], [-3.7, -9.6, 0.8, 1.7, -0.14], [3.7, -9.6, 0.8, 1.7, 0.14], [9.9, -4.9, 0.8, 1.7, 0.45]];
 
   class Ribbon {
     constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.R = 0; this.T = 0; this.hit = 0; }
@@ -184,10 +185,10 @@
         const far = acc < -0.05 ? (V * V) / (-7.2 * acc) : 1e9, reach = Math.min(far, this.R, n > 0 ? 150 : 1e9); end = far;
         g.strokeStyle = ink; g.lineWidth = 2.4; g.setLineDash([1, 6]); g.lineCap = 'round'; g.beginPath(); g.moveTo(X(0), Y(V)); for (let i = 1; i <= 40; i++) { const m = reach * (1 - Math.pow(1 - i / 40, 2)); g.lineTo(X(m), Y(Math.sqrt(Math.max(0, V * V + 7.2 * acc * m)))); } g.stroke(); g.setLineDash([]);
       }
-      // 魚 = 停止位置
+      // 骨 = 停止位置
       if (d.target && dist < this.R * 1.02 && dist > -8) {
         const ok = end !== null && Math.abs(end - dist) < Math.max(d.mode.tol, dist * 0.06); this.hit = damp(this.hit, ok ? 1 : 0, 10, dt);
-        g.save(); g.translate(X(Math.max(0, dist)), B - 1); const s = 0.86 + this.hit * 0.34; g.scale(s, s); g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = INK; g.fillStyle = this.hit > 0.5 ? '#35c08a' : '#4fb3cc'; g.fill(FISH); g.stroke(FISH); g.fillStyle = INK; g.beginPath(); g.arc(-8.4, -1.4, 1.5, 0, 7); g.fill(); g.restore();
+        g.save(); g.translate(X(Math.max(0, dist)), B - 1); const s = 0.86 + this.hit * 0.34; g.scale(s, s); g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = INK; g.fillStyle = this.hit > 0.5 ? '#35c08a' : '#fffdf6'; g.fill(BONE2); g.stroke(BONE2); g.restore();
       }
       // 肉球 = 自分
       const hot = V > d.limit + 1.5; g.save(); g.translate(X(0), clamp(Y(V), 13, B - 3)); g.lineWidth = 5; g.strokeStyle = night ? '#1f1d26' : '#fff'; g.fillStyle = hot ? RED : INK; if (night && !hot) g.fillStyle = '#ffd9a8';
@@ -219,5 +220,5 @@
 
   const paws = (n, max) => `<span class="paws" role="img" aria-label="肉球 ${max || 5} つのうち ${n} つ">${Array.from({ length: max || 5 }, (_, i) => `<svg class="${i < n ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><g>${PAW}</g></svg>`).join('')}</span>`;
   void lerp; void PAPER; void ORANGE; void SEA;
-  Object.assign(NK, { Meter, Watch, Lever, Ribbon, Glass, icon, signalSVG, HAND, PAW, pawRow: paws });
+  Object.assign(PG, { Meter, Watch, Lever, Ribbon, Glass, icon, signalSVG, HAND, PAW, BONE, pawRow: paws });
 })();

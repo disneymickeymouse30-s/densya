@@ -18,22 +18,22 @@
 
   /* ───────── 路線 ───────── */
 
-  const LINE_NAME = '猫目線';
-  const COMPANY = '三毛ヶ浦鉄道';
+  const LINE_NAME = 'パグ目線';
+  const COMPANY = '巴具ヶ浦鉄道';
   const LEN = 12300;
   const TRAIN_LEN = 54; // 18 m × 3 両
 
-  // s は起点(鈴見側)からの距離。駅の中心。
+  // s は起点(首輪側)からの距離。駅の中心。
   const STATIONS = [
-    { id: 'suzumi', name: '鈴見', kana: 'すずみ', roma: 'Suzumi', s: 150, look: 'terminal' },
-    { id: 'shima', name: '縞町', kana: 'しまちょう', roma: 'Shimacho', s: 1180, look: 'arcade' },
-    { id: 'mike', name: '三毛橋', kana: 'みけばし', roma: 'Mikebashi', s: 2330, look: 'river' },
+    { id: 'kubiwa', name: '首輪', kana: 'くびわ', roma: 'Kubiwa', s: 150, look: 'terminal' },
+    { id: 'shiwa', name: '皺町', kana: 'しわまち', roma: 'Shiwamachi', s: 1180, look: 'arcade' },
+    { id: 'taremimi', name: '垂耳橋', kana: 'たれみみばし', roma: 'Taremimibashi', s: 2330, look: 'river' },
     { id: 'hinata', name: '日向台', kana: 'ひなただい', roma: 'Hinatadai', s: 3700, look: 'suburb' },
-    { id: 'tsume', name: '爪研', kana: 'つめとぎ', roma: 'Tsumetogi', s: 5150, look: 'country' },
-    { id: 'maruo', name: '丸尾峠', kana: 'まるおとうげ', roma: 'Maruo-toge', s: 7050, look: 'mountain' },
-    { id: 'kobako', name: '香箱', kana: 'こうばこ', roma: 'Kobako', s: 9150, look: 'port' },
-    { id: 'katsuo', name: '鰹浜', kana: 'かつおはま', roma: 'Katsuohama', s: 10550, look: 'beach' },
-    { id: 'nekome', name: '猫目岬', kana: 'ねこめみさき', roma: 'Nekome-misaki', s: 12120, look: 'cape' },
+    { id: 'anahori', name: '穴掘', kana: 'あなほり', roma: 'Anahori', s: 5150, look: 'country' },
+    { id: 'makio', name: '巻尾峠', kana: 'まきおとうげ', roma: 'Makio-toge', s: 7050, look: 'mountain' },
+    { id: 'oteura', name: '御手浦', kana: 'おてうら', roma: 'Oteura', s: 9150, look: 'port' },
+    { id: 'sasami', name: '笹身浜', kana: 'ささみはま', roma: 'Sasamihama', s: 10550, look: 'beach' },
+    { id: 'kurohana', name: '黒鼻岬', kana: 'くろはなみさき', roma: 'Kurohana-misaki', s: 12120, look: 'cape' },
   ];
 
   // 曲線: [始まり, 終わり, 半径(右が +, 左が -)]
@@ -279,7 +279,7 @@
         // 停まっているあいだは転動しない
         if (this.u + ga <= 0 || n <= 0) { this.v = 0; this.felt = 0; return; }
       }
-      // 乗っている人(と猫)が感じる加速度。停車中にブレーキを替えても揺れない
+      // 乗っている人(とパグ)が感じる加速度。停車中にブレーキを替えても揺れない
       this.felt = this.v <= 0 ? Math.max(0, this.u) : this.u;
       this.jerk = (this.felt - before) / dt;
       const nv = V + dV;
@@ -297,8 +297,8 @@
 
   /* ───────── もなか(眠りの深さ) ───────── */
 
-  const POSES = ['awake', 'stir', 'loaf', 'curl', 'belly'];
-  class Cat {
+  const POSES = ['awake', 'stir', 'down', 'curl', 'belly'];
+  class Pug {
     constructor(sense) {
       this.sense = sense || 1;
       this.depth = 62;
@@ -313,7 +313,7 @@
     get pose() {
       if (this.awake) return 'awake';
       const d = this.depth;
-      return d >= 78 ? 'belly' : d >= 48 ? 'curl' : d >= 24 ? 'loaf' : 'stir';
+      return d >= 78 ? 'belly' : d >= 48 ? 'curl' : d >= 24 ? 'down' : 'stir';
     }
     drop(amount, why) {
       if (amount <= 0) return;
@@ -580,8 +580,8 @@
       this.leader = new Leader(this.plan, run);
       this.train = new Train();
       this.train.x = this.stops[0].x;
-      this.cat = new Cat(this.mode.sense);
-      this.cat.onEvent = (k, why) => this.emit('cat_' + k, { why });
+      this.pug = new Pug(this.mode.sense);
+      this.pug.onEvent = (k, why) => this.emit('pug_' + k, { why });
       this.events = [];
       this.clock = this.stops[0].dep - 17;
       this.state = 'dwell'; // dwell → closing → ready → run → (dwell … | done)
@@ -713,7 +713,7 @@
 
     horn() {
       this.hornT = this.time;
-      this.cat.drop(2.2, 'horn');
+      this.pug.drop(2.2, 'horn');
       this.emit('horn');
       for (const t of this.things) {
         const d = t.x - this.train.x;
@@ -773,8 +773,8 @@
       const cant = this.path.dir * this.line.cant(this.path.s(tr.x));
       this.lateral = tr.v * tr.v * k - G * cant;
       if (tr.stopJolt > 0) this.emit('jolt', { u: tr.stopJolt });
-      this.cat.step(dt, { jerk: tr.jerk, lateral: this.lateral, jolt: tr.stopJolt, v: tr.v });
-      if (tr.slip && tr.v > 1) this.cat.drop(5 * dt, 'slip');
+      this.pug.step(dt, { jerk: tr.jerk, lateral: this.lateral, jolt: tr.stopJolt, v: tr.v });
+      if (tr.slip && tr.v > 1) this.pug.drop(5 * dt, 'slip');
       if (n > 0 && this.state === 'run') this.count.energy += tr.u * tr.v * dt;
       this.count.dist += tr.x - x0;
       if (n === NOTCH_MIN && tr.v > 1.5 && !this.lastEB) { this.count.eb++; this.emit('eb'); }
@@ -879,7 +879,7 @@
             t.state = 'flee'; t.t = 0; this.emit('deer_flee', { thing: t, self: true });
           } else if (d < 75) {
             t.state = 'flee'; t.t = 0; this.count.deerMiss++;
-            this.cat.drop(30, 'deer');
+            this.pug.drop(30, 'deer');
             this.emit('deer_miss', { thing: t });
           }
         }
@@ -923,8 +923,8 @@
       const q = this.target;
       const time = this.clock - q.arr;
       if (over) { this.count.over++; this.clock += 20; }
-      const sc = scoreStop(pos, over ? time + 20 : time, this.cat.depth);
-      const entry = { i: q.i, st: q.st, pos, time: over ? time + 20 : time, sleep: this.cat.depth, over, score: sc, arr: q.arr };
+      const sc = scoreStop(pos, over ? time + 20 : time, this.pug.depth);
+      const entry = { i: q.i, st: q.st, pos, time: over ? time + 20 : time, sleep: this.pug.depth, over, score: sc, arr: q.arr };
       this.log.push(entry);
       this.train.x = q.x + (over ? 0 : pos);
       this.force = 0;
@@ -955,7 +955,7 @@
       const score = clamp(Math.round(mean + plus - minus), 0, 100);
       return {
         score, paws: pawsOf(score), mean: Math.round(mean), plus, minus, rate,
-        sleep: Math.round(this.cat.sum / Math.max(1, this.cat.time)), wakes: this.cat.wakes,
+        sleep: Math.round(this.pug.sum / Math.max(1, this.pug.time)), wakes: this.pug.wakes,
         count: Object.assign({}, c), log: this.log.slice(), passLog: this.passLog.slice(),
         best: this.log.reduce((m, e) => Math.min(m, Math.abs(e.pos)), 99),
       };
@@ -1120,7 +1120,7 @@
 
   return {
     G, LEN, TRAIN_LEN, LINE_NAME, COMPANY, STATIONS, CURVES, LIMITS, TUNNELS, BRIDGES, CROSSINGS, ENDS, RUNS, MODES, ASPECT,
-    POSES, NOTCH_MAX, NOTCH_MIN, POWER, BRAKE, Line, Path, Train, Cat, Auto, Drive, Demo, Coach, foresee, Leader, makePlan, simSection,
+    POSES, NOTCH_MAX, NOTCH_MIN, POWER, BRAKE, Line, Path, Train, Pug, Auto, Drive, Demo, Coach, foresee, Leader, makePlan, simSection,
     scoreStop, pawsOf, notchName, clockText, clamp, lerp, gradeAccel, resistance, tractive, HMS,
   };
 });

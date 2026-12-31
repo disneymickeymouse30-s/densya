@@ -3,51 +3,51 @@
  */
 (function () {
   'use strict';
-  const NK = window.NK, R = window.Rail, UI = NK.UI;
+  const PG = window.PG, R = window.Rail, UI = PG.UI;
   const $ = (s, el) => (el || document).querySelector(s);
   const { clamp, clockText } = R;
-  const KEY = 'neko-shuten-1';
+  const KEY = 'pagu-shuten-1', OLD = 'neko-shuten-1'; // OLD は、題名が替わる前の記録
   const app = $('#app'), world = $('#world'), sheet = $('#sheet'), over = $('#over');
   const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 
   /* ───────── 保存 ───────── */
   const save = { best: {}, mode: 'easy', bed: 0, told: 0, custom: { from: 5, to: 7, season: 'summer', sky: 'sunset', kind: '普通' }, set: { se: 0.8, bgm: 0.5, inv: 0, stopcam: 1, motion: calm ? 0 : 1, tier: -1 } };
   function take(q) { if (!q) return; Object.assign(save.set, q.set); Object.assign(save.custom, q.custom); for (const k of ['best', 'mode', 'bed', 'told']) if (q[k] !== undefined) save[k] = q[k]; if (!R.MODES[save.mode]) save.mode = 'easy'; }
-  try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* 保存できない環境でも遊べる */ }
-  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
+  try { take(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD) || 'null')); } catch (e) { /* 保存できない環境でも遊べる */ }
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); localStorage.removeItem(OLD); } catch (e) { /* 同上 */ } };
   const paws = () => R.RUNS.reduce((n, r) => n + (save.best[r.id] ? save.best[r.id].paws : 0), 0);
-  const bedId = () => (NK.BEDS[save.bed] || NK.BEDS[0]).id;
+  const bedId = () => (PG.BEDS[save.bed] || PG.BEDS[0]).id;
 
-  const A = (NK.app = { screen: 'boot', stack: [], paused: false, d: null, demo: null, run: null, live: false, cam: 'cab', snd: new NK.Sound(), save, back: 'list', ready: false, pend: null });
+  const A = (PG.app = { screen: 'boot', stack: [], paused: false, d: null, demo: null, run: null, live: false, cam: 'cab', snd: new PG.Sound(), save, back: 'list', ready: false, pend: null });
   const snd = A.snd; snd.vol = { se: save.set.se, bgm: save.set.bgm };
 
   /* ───────── 部品 ───────── */
-  const meter = new NK.Meter($('#meter')), watch = new NK.Watch($('#watch')), ribbon = new NK.Ribbon($('#ribbon')), glass = new NK.Glass($('#glass'));
-  const lever = (A.lever = new NK.Lever($('#lever'), (n, prev) => {
+  const meter = new PG.Meter($('#meter')), watch = new PG.Watch($('#watch')), ribbon = new PG.Ribbon($('#ribbon')), glass = new PG.Glass($('#glass'));
+  const lever = (A.lever = new PG.Lever($('#lever'), (n, prev) => {
     if (!A.d || !A.live) return;
     A.d.setNotch(n); snd.play('notch', { n, prev });
     if (navigator.vibrate && A.touch) try { navigator.vibrate(7); } catch (e) { /* 振動なし */ }
   }));
   lever.flip(!!save.set.inv);
-  $('#b-pause').innerHTML = NK.icon('pause'); $('#b-cam').innerHTML = NK.icon('eye', 25);
-  $('#b-yoshi .k-i').innerHTML = NK.HAND; $('#b-horn .k-i').innerHTML = NK.icon('horn', 25); $('#call .c-hand').innerHTML = NK.HAND;
-  $('#t-sign').innerHTML = UI.sign(); $('#t-cat').innerHTML = NK.catSVG('belly', bedId(), { zzz: true });
-  const el = {}; for (const k of ['s-lab', 's-name', 's-al', 's-arr', 's-state', 's-now', 'sig', 'sig-i', 'sig-n', 'sig-d', 'memo', 'plate', 'call', 'stop', 'dist', 'unit', 'far-l', 'lim', 'nx', 'nx-d', 'nx-v', 'b-yoshi', 'b-horn', 'cat', 'glare', 'card', 'watching', 'live']) el[k] = $('#' + k);
-  const gh = $('.s-line .gh'), me = $('.s-line .me'), bub = $('#cat .bub'), catIn = $('#cat .c-in');
+  $('#b-pause').innerHTML = PG.icon('pause'); $('#b-cam').innerHTML = PG.icon('eye', 25);
+  $('#b-yoshi .k-i').innerHTML = PG.HAND; $('#b-horn .k-i').innerHTML = PG.icon('horn', 25); $('#call .c-hand').innerHTML = PG.HAND;
+  $('#t-sign').innerHTML = UI.sign(); $('#t-pug').innerHTML = PG.pugSVG('belly', bedId(), { zzz: true });
+  const el = {}; for (const k of ['s-lab', 's-name', 's-al', 's-arr', 's-state', 's-now', 'sig', 'sig-i', 'sig-n', 'sig-d', 'memo', 'plate', 'call', 'stop', 'dist', 'unit', 'far-l', 'lim', 'nx', 'nx-d', 'nx-v', 'b-yoshi', 'b-horn', 'pug', 'glare', 'card', 'watching', 'live']) el[k] = $('#' + k);
+  const gh = $('.s-line .gh'), me = $('.s-line .me'), bub = $('#pug .bub'), pugIn = $('#pug .c-in');
   const text = (n, t) => { if (n._t !== t) { n._t = t; n.textContent = t; } };
   const say = (t) => { el.live.textContent = t; };
 
   /* ───────── 画面 ───────── */
   function show(name, html) {
     A.screen = name; app.dataset.screen = name;
-    sheet.innerHTML = html || ''; NK.softAll(sheet); sheet.scrollTop = 0;
+    sheet.innerHTML = html || ''; PG.softAll(sheet); sheet.scrollTop = 0;
     if (name !== 'drive') { A.live = false; glass.set(false); for (const k of ['memo', 'plate', 'call', 'stop', 'sig', 'watching']) el[k].hidden = true; }
     app.classList.toggle('night', name === 'drive' && !!A.night);
     fit();
   }
   function openOver(name, html, dim) {
     if (!A.stack.includes(name)) A.stack.push(name);
-    over.innerHTML = html; NK.softAll(over); over.className = dim ? 'dim' : ''; over.hidden = false; over.scrollTop = 0;
+    over.innerHTML = html; PG.softAll(over); over.className = dim ? 'dim' : ''; over.hidden = false; over.scrollTop = 0;
     const f = $('.btn.main, .rb', over); if (f) f.focus({ preventScroll: true });
   }
   const DRAW = {
@@ -57,7 +57,7 @@
   function closeOver() { A.stack.pop(); const t = A.stack[A.stack.length - 1]; if (t) DRAW[t](); else { over.hidden = true; over.innerHTML = ''; } }
   function clearOver() { A.stack = []; over.hidden = true; over.innerHTML = ''; }
   const goList = () => { clearOver(); A.paused = false; A.pend = null; snd.suspend(false); snd.hush(); snd.bgm('title'); show('list', UI.list({ best: save.best, mode: save.mode, bed: save.bed, paws: paws() })); if (A.scene !== 'title') attract(); };
-  const goTitle = () => { clearOver(); snd.bgm('title'); $('#t-cat').innerHTML = NK.catSVG('belly', bedId(), { zzz: true }); show('title'); if (A.scene !== 'title') attract(); };
+  const goTitle = () => { clearOver(); snd.bgm('title'); $('#t-pug').innerHTML = PG.pugSVG('belly', bedId(), { zzz: true }); show('title'); if (A.scene !== 'title') attract(); };
 
   /* ───────── 大きさ ───────── */
   function fit() {
@@ -111,21 +111,21 @@
   }
 
   /* ───────── 運転中のお知らせ ───────── */
-  function plate(t, sec, warn) { el.plate.hidden = true; void el.plate.offsetWidth; el.plate.textContent = NK.soft(t); el.plate.className = warn ? 'warn' : ''; el.plate.hidden = false; A.plateT = sec || 2.6; }
+  function plate(t, sec, warn) { el.plate.hidden = true; void el.plate.offsetWidth; el.plate.textContent = PG.soft(t); el.plate.className = warn ? 'warn' : ''; el.plate.hidden = false; A.plateT = sec || 2.6; }
   function call(t, go) { const b = $('b', el.call); el.call.hidden = true; void el.call.offsetWidth; b.textContent = t; el.call.className = go ? 'go' : ''; el.call.hidden = false; A.callT = go ? 1.5 : 1.35; }
   function bubble(t, sec) { bub.hidden = true; void bub.offsetWidth; bub.textContent = t; bub.hidden = false; A.bubT = sec || 1.9; }
-  function shake() { el.cat.classList.remove('jolt'); void el.cat.offsetWidth; el.cat.classList.add('jolt'); }
+  function shake() { el.pug.classList.remove('jolt'); void el.pug.offsetWidth; el.pug.classList.add('jolt'); }
   /** 停車中の札。entry が無いのは始発駅 */
   function depart(entry) {
     A.stopE = entry || null; A.cardOn = true;
-    el.stop.innerHTML = (entry ? UI.stopCard(entry) : UI.startCard(A.run)) + (A.d.state === 'done' ? '' : `<p class="dep"><span>発車まで<b></b></span><button class="btn small" data-act="skip">${NK.icon('skip', 18)}早送り</button></p>`);
+    el.stop.innerHTML = (entry ? UI.stopCard(entry) : UI.startCard(A.run)) + (A.d.state === 'done' ? '' : `<p class="dep"><span>発車まで<b></b></span><button class="btn small" data-act="skip">${PG.icon('skip', 18)}早送り</button></p>`);
     A.depT = $('.dep b', el.stop); A.depB = $('.dep button', el.stop); el.stop.hidden = false;
   }
-  const WHY = { jerk: 'いまの、急だった', curve: 'カーブが速い', stop: 'がくん、ときた', horn: 'ふえの音…', slip: '車輪がすべった', deer: 'わっ' };
+  const WHY = { jerk: 'いまの、急だった', curve: 'カーブが速い', stop: 'がくん、ときた', horn: 'ふえの音…', slip: '車輪がすべった', deer: 'ブフッ' };
   const ON = {
     locked() { if (A.lockT > 0) return; A.lockT = 4; plate('発車の合図があるまで動きません', 1.8); },
-    cat_stir(e) { if (A.bubT <= 0) bubble(WHY[e.why] || '…ん', 1.8); shake(); if (Math.random() < 0.5) snd.play('meow', { soft: true }); },
-    cat_wake() { bubble('にゃっ!', 2.6); shake(); snd.play('meow'); plate('もなかが起きてしまいました', 2.4, true); say('もなかが起きてしまいました'); },
+    pug_stir(e) { if (A.bubT <= 0) bubble(WHY[e.why] || 'フガ…', 1.8); shake(); if (Math.random() < 0.5) snd.play('bark', { soft: true }); },
+    pug_wake() { bubble('ブヒッ!?', 2.6); shake(); snd.play('bark'); plate('もなかが起きてしまいました', 2.4, true); say('もなかが起きてしまいました'); },
     confirm(e) { call(e.text + '!'); snd.play('yoshi'); el['b-yoshi'].classList.add('on'); setTimeout(() => el['b-yoshi'].classList.remove('on'), 160); say(e.text); },
     confirm_none() { snd.play('none'); },
     horn() { snd.play('horn'); },
@@ -159,12 +159,12 @@
     const res = A.result, run = A.run, was = save.best[run.id], had = paws(); let isBest = false, unlocked = null;
     if (!A.watch && !run.extra) {
       if (!was || res.score > was.score) { save.best[run.id] = { score: res.score, paws: res.paws, mode: save.mode }; isBest = !!was; }
-      const now = paws(); unlocked = NK.BEDS.find((b) => b.need > had && b.need <= now) || null; if (unlocked) save.bed = NK.BEDS.indexOf(unlocked); store();
+      const now = paws(); unlocked = PG.BEDS.find((b) => b.need > had && b.need <= now) || null; if (unlocked) save.bed = PG.BEDS.indexOf(unlocked); store();
     }
     const i = R.RUNS.findIndex((r) => r.id === run.id), next = i >= 0 ? R.RUNS[(i + 1) % R.RUNS.length] : null;
     snd.hush(); snd.bgm('title');
     if (A.watch) { goList(); return; }
-    show('diary', UI.diary({ res, run, isBest, bed: bedId(), unlocked, next, pose: res.sleep >= 70 ? 'belly' : res.sleep >= 45 ? 'curl' : res.wakes ? 'awake' : 'loaf' }));
+    show('diary', UI.diary({ res, run, isBest, bed: bedId(), unlocked, next, pose: res.sleep >= 70 ? 'belly' : res.sleep >= 45 ? 'curl' : res.wakes ? 'awake' : 'down' }));
     for (let k = 0; k < res.paws; k++) setTimeout(() => { if (A.screen === 'diary') snd.play('stamp', { i: k }); }, 330 + k * 220);
     say(`もなか日誌。${res.score} 点、肉球 ${res.paws} つ`);
   }
@@ -180,7 +180,7 @@
     limit: (c) => `この先、制限 ${c.v}。${NN(c)} で、ゆっくり落とします。`, early: () => '早く着きそうです。B1 で少し落とします。', release: () => 'ブレーキはもう大丈夫。N に戻します。',
     auto: () => '速すぎたので、自動でブレーキ中。N で待ちます。', red: (c) => `この先、停止信号。${NN(c)} で、手前に止まります。`, stay: () => '信号が変わるまで、ここで待ちます。',
     near: (c) => (c.n === 0 ? 'もうすぐブレーキです。N に戻して待ちます。' : 'もうすぐブレーキです。手をレバーに。'),
-    brake: (c) => `ブレーキです。レバーを${UP()}へ、${NN(c)} まで。`, harder: (c) => `行きすぎそう。${NN(c)} へつよめます。`, softer: (c) => `手前で止まりそう。${NN(c)} へゆるめます。`, keep: () => 'ちょうどいい。点線の先が、魚に重なっています。',
+    brake: (c) => `ブレーキです。レバーを${UP()}へ、${NN(c)} まで。`, harder: (c) => `行きすぎそう。${NN(c)} へつよめます。`, softer: (c) => `手前で止まりそう。${NN(c)} へゆるめます。`, keep: () => 'ちょうどいい。点線の先が、骨に重なっています。',
     ease: () => 'もうすぐ。B1 へゆるめて「がくん」を消します。', soon: () => 'B1 のまま、そっと止まります。', loose: () => 'まだ手前です。N へゆるめます。', almost: (c) => `あと ${c.m.toFixed(1)} m。そのまま、すべらせます。`,
     creep: (c) => `あと ${c.m.toFixed(1)} m。P1 でそっと前へ。すぐ B1 へ。`, late: () => '行きすぎです。B2 で止めます。',
   };
@@ -203,13 +203,13 @@
     text(el.lim, String(lim)); el.nx.hidden = !nx; if (nx) { text(el['nx-d'], `あと${Math.round(nx.d / 10) * 10}m`); text(el['nx-v'], nx.v === 0 ? '停止' : String(nx.v)); el.nx.classList.toggle('near', V > nx.v + 1 && (V * V - nx.v * nx.v) / (7.2 * Math.max(8, nx.d)) > 1); }
     // 信号
     const g = d.nextSignal(d.mode.id === 'hard' ? 0 : 430), ask = !!d.asking;
-    el.sig.hidden = !g || st === 'dwell' || st === 'closing' || st === 'done' || (st === 'run' && d.target && g.x > d.target.x); if (g) { const key = g.i + g.aspect; if (A.look !== key) { A.look = key; el['sig-i'].innerHTML = NK.signalSVG(g.aspect); const v = R.ASPECT[g.aspect].v; text(el['sig-n'], R.ASPECT[g.aspect].name + (v > 0 && v < 900 ? ` ${v}` : '')); } text(el['sig-d'], `${g.name}　${Math.max(0, Math.round((g.x - d.train.x) / 10) * 10)}m`); }
+    el.sig.hidden = !g || st === 'dwell' || st === 'closing' || st === 'done' || (st === 'run' && d.target && g.x > d.target.x); if (g) { const key = g.i + g.aspect; if (A.look !== key) { A.look = key; el['sig-i'].innerHTML = PG.signalSVG(g.aspect); const v = R.ASPECT[g.aspect].v; text(el['sig-n'], R.ASPECT[g.aspect].name + (v > 0 && v < 900 ? ` ${v}` : '')); } text(el['sig-d'], `${g.name}　${Math.max(0, Math.round((g.x - d.train.x) / 10) * 10)}m`); }
     el.sig.classList.toggle('ask', ask); el['b-yoshi'].classList.toggle('ask', ask);
     lever.force(d.state === 'run' && d.force < 0 && d.force < d.notch ? d.force : null);
     if (d.mode.ribbon) { A.odd = !A.odd; if (A.odd || !dt) ribbon.draw(d, dt * 2, A.night); } else card(d);
     // もなか
-    const pose = d.cat.pose; if (pose !== A.pose) { A.pose = pose; catIn.innerHTML = NK.catSVG(pose, bedId(), { zzz: pose === 'belly' || pose === 'curl' }); }
-    const fx = clamp(-(d.lateral || 0), -1.2, 1.2) * 3.2, fr = clamp(d.train.felt || 0, -4, 3); el.cat.style.transform = save.set.motion ? `translate(${fx.toFixed(1)}px,${(Math.abs(fr) * 0.35).toFixed(1)}px) rotate(${(fx * 0.35).toFixed(2)}deg)` : '';
+    const pose = d.pug.pose; if (pose !== A.pose) { A.pose = pose; pugIn.innerHTML = PG.pugSVG(pose, bedId(), { zzz: pose === 'belly' || pose === 'curl' }); }
+    const fx = clamp(-(d.lateral || 0), -1.2, 1.2) * 3.2, fr = clamp(d.train.felt || 0, -4, 3); el.pug.style.transform = save.set.motion ? `translate(${fx.toFixed(1)}px,${(Math.abs(fr) * 0.35).toFixed(1)}px) rotate(${(fx * 0.35).toFixed(2)}deg)` : '';
     // 停車の札。ホームからの景色といっしょに引っこめる
     if (A.cardOn && ((st === 'closing' && d.stateT > 2) || st === 'ready' || st === 'run')) { A.cardOn = false; el.stop.hidden = true; }
     el.watching.hidden = !A.watch || (A.wide && A.cardOn);
@@ -218,7 +218,7 @@
     const c = d.mode.hint && !A.demo ? A.coach.step(dt) : null; let h = c ? MEMO[c.id](c) : '', key = c ? c.id + c.n : '';
     lever.tip(c && c.n !== undefined && c.n !== d.notch ? c.n : null);
     if (A.tip) { A.tip[1] -= dt; h = key = A.tip[0]; if (A.tip[1] <= 0 || !d.things.some((q) => q.state === 'wait' && q.x > d.train.x)) A.tip = null; }
-    if (key !== A.hint) { A.hint = key; el.memo.hidden = true; if (h) { void el.memo.offsetWidth; text(el.memo, NK.soft(h)); el.memo.hidden = false; } } else if (h) text(el.memo, NK.soft(h));
+    if (key !== A.hint) { A.hint = key; el.memo.hidden = true; if (h) { void el.memo.offsetWidth; text(el.memo, PG.soft(h)); el.memo.hidden = false; } } else if (h) text(el.memo, PG.soft(h));
     for (const [t, n] of [['plateT', el.plate], ['callT', el.call], ['bubT', bub]]) if (A[t] > 0) { A[t] -= dt; if (A[t] <= 0) n.hidden = true; }
     if (A.lockT > 0) A.lockT -= dt;
   }
@@ -227,7 +227,7 @@
   function sound(d, view, dt) {
     const run = A.run || d.run, s = d.path.s(d.train.x), f = run.dir; let bell = null;
     for (const c of R.CROSSINGS) { const q = (c - s) * f; if (q > -170 && q < 260 && (!bell || Math.abs(q) < Math.abs(bell.d))) bell = { d: q, side: 1 }; }
-    snd.update({ V: d.V, u: d.train.u, x: d.train.x, n: d.effective, tunnel: R.TUNNELS.some((t) => s > t[0] && s < t[1]), bridge: R.BRIDGES.some((t) => s > t[0] && s < t[1] + 30), lateral: d.lateral || 0, rain: run.weather === 'rain', coast: s > 8000, season: run.season, night: A.stage.P0.night, bell, station: d.state !== 'run', sleep: d.cat.awake ? 0 : d.cat.depth, paused: A.paused }, dt);
+    snd.update({ V: d.V, u: d.train.u, x: d.train.x, n: d.effective, tunnel: R.TUNNELS.some((t) => s > t[0] && s < t[1]), bridge: R.BRIDGES.some((t) => s > t[0] && s < t[1] + 30), lateral: d.lateral || 0, rain: run.weather === 'rain', coast: s > 8000, season: run.season, night: A.stage.P0.night, bell, station: d.state !== 'run', sleep: d.pug.awake ? 0 : d.pug.depth, paused: A.paused }, dt);
     snd.duck(d.state === 'dwell');
     for (const o of A.stage.traffic.list) { if (o.was > 0 && o.rel <= 8 && o.was > 8) snd.play('pass'); o.was = o.rel; }
   }
@@ -270,17 +270,17 @@
       A.lag = (A.lag || 0) + (A.paused ? 0 : dt);
       if (!skip) { const v = pickView(d); if (v !== A.viewNow) { A.viewNow = v; } A.stage.motion = save.set.motion; A.stage.update(d, A.lag, v); A.lag = 0; A.stage.render(); if (!A.stage.loading) A.stage.pace(ms); el.glare.style.opacity = A.screen === 'drive' ? A.stage.glare.toFixed(2) : 0; }
     }
-    if (A.screen === 'drive') { if (!A.paused) { hud(d, dt); sound(d, A.viewNow, dt); if (glass.on) { const v = A.viewNow; $('#glass').style.visibility = v === 'cab' || v === 'cat' ? '' : 'hidden'; if (v === 'cab' || v === 'cat') glass.step(dt, d.V, A.stage.inTun); } } }
+    if (A.screen === 'drive') { if (!A.paused) { hud(d, dt); sound(d, A.viewNow, dt); if (glass.on) { const v = A.viewNow; $('#glass').style.visibility = v === 'cab' || v === 'pug' ? '' : 'hidden'; if (v === 'cab' || v === 'pug') glass.step(dt, d.V, A.stage.inTun); } } }
   }
 
   /* ───────── 操作 ───────── */
   function pauseNow() { if (A.screen !== 'drive' || A.paused || A.doneT > 0) return; A.paused = true; snd.play('tap'); snd.suspend(true); DRAW.pause(); }
   function resume() { clearOver(); A.paused = false; A.still = 0; snd.suspend(false); }
-  const CAMS = ['cab', 'cat', 'out'], CAMN = { cab: '運転台', cat: '猫の目の高さ', out: '沿線から' };
+  const CAMS = ['cab', 'pug', 'out'], CAMN = { cab: '運転台', pug: 'パグの目の高さ', out: '沿線から' };
   const ACT = {
     list: goList, title: goTitle, howto: () => DRAW.howto(), settings: () => DRAW.settings(), close: closeOver, resume,
     beds: () => show('beds', UI.beds({ bed: save.bed, paws: paws() })),
-    bed: (b) => { save.bed = +b.dataset.bed; store(); snd.play('meow', { soft: true }); ACT.beds(); },
+    bed: (b) => { save.bed = +b.dataset.bed; store(); snd.play('bark', { soft: true }); ACT.beds(); },
     mode: (b) => { save.mode = b.dataset.mode; store(); const y = sheet.scrollTop; goList(); sheet.scrollTop = y; const q = $(`[data-mode="${save.mode}"]`); if (q) q.focus({ preventScroll: true }); },
     run: (b) => openBrief(R.RUNS.find((r) => r.id === b.dataset.run), 'list'),
     custom: () => show('custom', UI.custom(save.custom)),
@@ -331,12 +331,12 @@
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   async function boot() {
     fit(); requestAnimationFrame(frame);
-    const sample = 'ねこと終点まで鈴見あ', F = document.fonts;
+    const sample = 'パグと終点まで首輪あ', F = document.fonts;
     if (F && F.load) await Promise.race([Promise.all([F.load('900 40px Maru', sample), F.load('700 40px Maru', sample), F.load('400 40px Pop', sample), F.load('600 40px Klee', sample)]).catch(() => {}), wait(5000)]);
     const view = $('#view');
     try {
       const small = Math.min(screen.width, screen.height) < 700 || (navigator.hardwareConcurrency || 4) <= 4, t = save.set.tier;
-      A.stage = new NK.Stage(view, { tier: t >= 0 ? t : small ? 1 : 2 }); A.stage.auto = t < 0;
+      A.stage = new PG.Stage(view, { tier: t >= 0 ? t : small ? 1 : 2 }); A.stage.auto = t < 0;
     } catch (e) {
       $('.t-load').innerHTML = 'この端末では 3D の景色を表示できませんでした。<br>別のブラウザか、別の端末でお試しください。'; if (window.console) console.warn(e); return;
     }
@@ -350,7 +350,7 @@
   const hot = window.claude && window.claude.hot; let up = false;
   function start(data) {
     if (up) return; up = true;
-    if (data && data.save) { take(data.save); store(); lever.flip(!!save.set.inv); snd.vol = { se: save.set.se, bgm: save.set.bgm }; $('#t-cat').innerHTML = NK.catSVG('belly', bedId(), { zzz: true }); }
+    if (data && data.save) { take(data.save); store(); lever.flip(!!save.set.inv); snd.vol = { se: save.set.se, bgm: save.set.bgm }; $('#t-pug').innerHTML = PG.pugSVG('belly', bedId(), { zzz: true }); }
     boot();
   }
   if (hot && hot.snapshot) hot.snapshot(() => ({ save }));

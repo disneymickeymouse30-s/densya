@@ -6,10 +6,10 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const T = window.THREE;
   const D = Math.PI / 180;
-  const v3 = (hex) => { const c = NK.rgb(hex); return new T.Vector3(c[0] / 255, c[1] / 255, c[2] / 255); };
+  const v3 = (hex) => { const c = PG.rgb(hex); return new T.Vector3(c[0] / 255, c[1] / 255, c[2] / 255); };
 
   /* az = 北から時計回りの角度、el = 高さ。線路はほぼ北へ伸び、海は西(左)。 */
   const SKIES = {
@@ -55,7 +55,7 @@
   const BAKE_FS = `
     precision highp float; varying vec2 vUv;
     uniform vec3 uSun, uZen, uMid, uA, uB, uCl, uCd, uRidge, uSunC; uniform float uP, uCov, uSoft, uAmt, uSt, uCu, uHalo, uDisc, uStar, uSea, uCap, uSeed, uNightK;
-    ${NK.FOG_GLSL}
+    ${PG.FOG_GLSL}
     ${MAP_GLSL}
     float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
@@ -91,10 +91,10 @@
       c += uSunC * (pow(mu, 9.) * .16 + pow(mu, 60.) * .22 + pow(mu, 600.) * .35) * uHalo;
       if (uDisc > .5 && uDisc < 1.5) { float a = acos(clamp(dot(d, uSun), -1., 1.)); c = mix(c, vec3(1., .985, .88), smoothstep(.0315, .0285, a)); }
       if (uDisc > 1.5) {
-        // 猫の目のような細い月
+        // パグの目のような、まんまるの月
         vec3 R0 = normalize(cross(uSun, vec3(0., 1., 0.))), U0 = cross(R0, uSun);
         vec2 q = vec2(dot(d, R0), dot(d, U0)) / .03;
-        if (dot(d, uSun) > 0.) { float m = smoothstep(1.04, .96, length(q)); float cut = smoothstep(1.02, .94, length(q - vec2(.52, .3))); c = mix(c, vec3(1., .95, .76), m * (1. - cut)); c += vec3(.05, .06, .09) * m * cut; }
+        if (dot(d, uSun) > 0.) { float m = smoothstep(1.04, .96, length(q)); float mare = .8 * smoothstep(.46, .2, length(q - vec2(-.3, .3))) + .7 * smoothstep(.4, .16, length(q - vec2(.36, -.18))) + .6 * smoothstep(.26, .08, length(q - vec2(.16, .52))) + .5 * smoothstep(.24, .08, length(q - vec2(-.34, -.42))); c = mix(c, mix(vec3(1., .95, .76), vec3(.9, .8, .58), min(mare, 1.)), m); }
       }
       // 高い雲
       if (d.y > .0) {
@@ -119,16 +119,21 @@
       for (int j = 0; j < 3; j++) {
         float fj = float(j);
         float h = (j == 0 ? .035 + ridge(cc, 2.2, 3.) * .105 : j == 1 ? .02 + ridge(cc, 3.6, 11.) * .066 : .006 + ridge(cc, 6.5, 23.) * .036);
-        if (j == 0) { // 猫の耳の形をした双子の山
-          float q = (az + .16) / .21;
-          float ear = max(1. - abs(q - .62) * 1.55, 1. - abs(q + .62) * 1.55);
-          ear = max(0., ear); h = max(h * mix(1., .5, smoothstep(1.9, .7, abs(q))), .06 * smoothstep(1.7, .2, abs(q)) + pow(ear, .82) * .105 + (vn(vec2(az * 60., 2.)) - .5) * .004);
-        }
+        float q = (az - mix(-.16, .36, uSea)) / .21, aq = abs(q); // 峠を越えると、山は右うしろへまわる
+        if (j == 0) { // パグの頭の形をした山
+          float dome = .168 * pow(max(0., 1. - pow(aq / 1.08, 3.2)), .5);
+          h = max(h * mix(1., .4, smoothstep(2.1, 1.2, aq)), dome + (vn(vec2(az * 60., 2.)) - .5) * .003);
+        } else h *= mix(1., .5, smoothstep(1.9, .9, aq));
         h *= 1. - sea;
         h -= sea * .1;
         float k = smoothstep(-.0011, .0011, h - el);
         vec3 rc = mix(edge, uRidge, (.34 + fj * .2) * smoothstep(-.03, .05 + .02 * fj, el + .012));
-        if (j == 0) { float cap = smoothstep(.092, .125, el + (vn(vec2(az * 40., el * 130.)) - .5) * .035); rc = mix(rc, mix(edge, uCl, .75), cap * .8 * uCap); }
+        if (j == 0) { float cap = smoothstep(.092, .125, el + (vn(vec2(az * 40., el * 130.)) - .5) * .035); rc = mix(rc, mix(edge, uCl, .75), cap * .8 * uCap);
+          // 森の濃いところが、たれ耳と目と鼻先に見える。耳は頭の上の角から、ななめに垂れる
+          vec2 e2 = vec2(aq * .21 - .194, el - .108); e2 = vec2(dot(e2, vec2(.86, .51)), dot(e2, vec2(.51, -.86))); e2.x += e2.y * e2.y * 6.;
+          float er = smoothstep(1.08, .94, length(e2 / vec2(.034, .066))), ey = smoothstep(1.12, .9, length(vec2(aq * .21 - .08, el - .104) / .0175));
+          float mz = smoothstep(1.08, .94, length(vec2(q * .21 / .078, (el - .052) / .044))), ns = smoothstep(1.12, .9, length(vec2(q * .21 / .023, (el - .083) / .0115)));
+          rc = mix(rc, uRidge * .55, max(.55 * max(er, ey), max(.4 * mz, .75 * ns))); k = max(k, er * (1. - sea)); }
         rc *= 1. - (vn(vec2(az * 34., el * 60.) + fj * 9.) - .5) * .05;
         c = mix(c, rc, k);
       }
@@ -226,7 +231,7 @@
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `precision highp float; varying vec3 vW;
         uniform vec3 uDeep, uShal, uMid, uZen, uSunD, uSunDir, uFogA, uFogB; uniform float uTime, uFogD, uFogP, uWet, uNight;
-        ${NK.FOG_GLSL}
+        ${PG.FOG_GLSL}
         float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         vec3 ng(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f), du = 6. * f * (1. - f); float a = h1(i), b = h1(i + vec2(1, 0)), c = h1(i + vec2(0, 1)), d = h1(i + vec2(1, 1));
           return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx)); }
@@ -262,7 +267,7 @@
     const m = new T.ShaderMaterial({
       uniforms: Object.assign({ uCol: { value: v3('#8aa66a') }, uRiv: { value: new T.Vector4(0, 0, 0, -1) }, uRivW: { value: 0 } }, U),
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `precision highp float; varying vec3 vW; uniform vec3 uCol, uSunDir, uFogA, uFogB; uniform float uFogD, uFogP, uNight, uSnow, uRivW; uniform vec4 uRiv; ${NK.FOG_GLSL}
+      fragmentShader: `precision highp float; varying vec3 vW; uniform vec3 uCol, uSunDir, uFogA, uFogB; uniform float uFogD, uFogP, uNight, uSnow, uRivW; uniform vec4 uRiv; ${PG.FOG_GLSL}
         void main(){ if (abs(dot(vW.xz - uRiv.xy, uRiv.zw)) < uRivW) discard; vec3 V = cameraPosition - vW; float dist = length(V); V /= dist; float fd = dist * uFogD, ff = 1. - exp(-fd * (.35 + fd * .65));
           vec3 c = mix(uCol, vec3(.86, .9, .97), uSnow * .85) * (1. - uNight * .72);
           gl_FragColor = vec4(mix(c, skyEdge(-V, uSunDir, uFogA, uFogB, uFogP), ff), 1.); }`,
@@ -272,5 +277,5 @@
     return w;
   }
 
-  Object.assign(NK, { Sky, SKIES, sunVec, v3 });
+  Object.assign(PG, { Sky, SKIES, sunVec, v3 });
 })();

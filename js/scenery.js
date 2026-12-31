@@ -6,9 +6,9 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const T = window.THREE, R = window.Rail;
-  const { KIND, Mesher, rng, noise2, fbm, rgb, mixc, shade, P, SEASON } = NK;
+  const { KIND, Mesher, rng, noise2, fbm, rgb, mixc, shade, P, SEASON } = PG;
   const clamp = R.clamp, lerp = R.lerp;
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const CH = 100; // 1 区画の長さ
@@ -74,10 +74,10 @@
       this.line = line; this.U = U; this.season = o.season; this.S = SEASON[o.season]; this.weather = o.weather; this.night = o.night || 0;
       this.dir = o.dir || 1; this.density = o.density || 1;
       this.signs = o.signs;
-      this.mat = NK.makeMaterial(U, { key: 'a' });
-      this.matT = NK.makeMaterial(U, { map: this.signs.tex, key: 't' });
+      this.mat = PG.makeMaterial(U, { key: 'a' });
+      this.matT = PG.makeMaterial(U, { map: this.signs.tex, key: 't' });
       this.boards = {}; this.pmats = []; // 駅ごとの乗り込みぐあい(0〜1)
-      this.glowMat = NK.makeGlowMaterial(U);
+      this.glowMat = PG.makeGlowMaterial(U);
       this.path = new R.Path(line, this.dir, 85);
       this.pathB = new R.Path(line, -this.dir, 85);
     }
@@ -158,7 +158,7 @@
       add(kit.m.build(), this.mat);
       if (kit.t.n) add(kit.t.build(), this.matT);
       const gl = kit.m.glows.concat(kit.t.glows);
-      if (gl.length) g.add(NK.glowPoints(gl, this.glowMat));
+      if (gl.length) g.add(PG.glowPoints(gl, this.glowMat));
       const pe = this.people(k, o);
       if (pe) g.add(pe);
       g.position.set(o.x, o.y, o.z);
@@ -449,13 +449,13 @@
       for (let i = 0; i < (n * (s1 - s0)) / 100; i++) { const s = r.r(s0, s1), x = side * (d + r.r(-0.6, 0.6)); if (this.free(s, x, 0.5)) { kit.put(s, x, this.gh(s, x) + 0.17, r() * 6.3); P.person(kit, { umbrella: kit.wet, kid: r.chance(0.12) }); } }
     }
     z_arcade(kit, s0, s1, side) {
-      this.fence(kit, s0, s1, side, 6.9, '#f0883a', 1.1);
+      this.fence(kit, s0, s1, side, 6.9, '#dfa565', 1.1);
       this.weeds(kit, s0, s1, side, 6.4, 8.6, 20, 0.3);
       this.road(kit, s0, s1, side, 9.6, 6.6, { col: '#8b867e' });
       this.sweepSafe(kit, s0, s1, side, 16.3, 18.6, 0.16, '#d9c9b0');
       this.traffic(kit, s0, s1, side, 9.6, 6.6, 40);
       this.row(kit, s0, s1, side, 25, 10.4, (s, q, d) => { if (this.free(s, d, 5)) { kit.put(s, d, undefined, 'track'); P.shop(kit, 9.6, 11, q.i(1, 3), q.i(0, 13)); } }, 11);
-      // 万国旗ならぬ三色旗
+      // 万国旗ならぬ三色旗(パグの色)
       const m = kit.m;
       this.each(s0, s1, 20, (s) => {
         if (!this.free(s, side * 9, 1) || !this.free(s + 20, side * 9, 1)) return;
@@ -463,7 +463,7 @@
         for (let i = 0; i < 12; i++) {
           const a = s + (i / 12) * 20, b = s + ((i + 1) / 12) * 20, h = (t) => 6.1 - 1.4 * (1 - Math.pow(t * 2 - 1, 2)), p = this.line.pose(a, side * 9.1, this.gh(a, side * 9.1) + h(i / 12)), q = this.line.pose(b, side * 9.1, this.gh(b, side * 9.1) + h((i + 1) / 12));
           m.at(0, 0, 0, 0); m.fx(KIND.PLAIN); m.beam(p.x, p.y, p.z, q.x, q.y, q.z, 0.03, 0.03, '#5b5750', [1, 1, 1, 1]);
-          const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, mz = (p.z + q.z) / 2, c = ['#f0883a', '#ffffff', '#26242b'][i % 3], dx = (q.x - p.x) * 0.36, dz = (q.z - p.z) * 0.36;
+          const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, mz = (p.z + q.z) / 2, c = ['#e8b06c', '#fff3dc', '#443a3e'][i % 3], dx = (q.x - p.x) * 0.36, dz = (q.z - p.z) * 0.36;
           m.fx(KIND.SWAY, 0.06, i); m.quad([[mx - dx, my, mz - dz], [mx, my - 0.62, mz], [mx, my - 0.62, mz], [mx + dx, my, mz + dz]], c); m.quad([[mx + dx, my, mz + dz], [mx, my - 0.62, mz], [mx, my - 0.62, mz], [mx - dx, my, mz - dz]], shade(c, 0.9));
         }
         m.fx(KIND.PLAIN);
@@ -664,7 +664,7 @@
         const q = rng(8800 + Math.round(s)), t = q();
         const old = kit.r; kit.r = q;
         if (t < 0.62) { at(-dq - 3.2, 0.35, q.r(-0.12, 0.12) + (q.chance(0.5) ? Math.PI : 0)); P.boat(kit, q.r(7.5, 11)); }
-        if (t > 0.3 && q.chance(0.55)) { at(-49, 2.36, q() * 0.4); P.fishRack(kit); }
+        if (t > 0.3 && q.chance(0.55)) { at(-49, 2.36, q() * 0.4); P.jerkyRack(kit); }
         if (q.chance(0.5)) { at(-46 + q.r(-3, 5), 2.36, q()); m.fx(KIND.PLAIN); for (let i = 0; i < q.i(2, 6); i++) m.box(q.r(-1.4, 1.4), i > 3 ? 0.5 : 0, q.r(-1, 1), 0.9, 0.5, 0.6, q.pick(['#1f8fa6', '#f0883a', '#e9d24a', '#dfe3e4'])); }
         if (q.chance(0.4)) { at(-52, 2.36, q() * 6); m.fx(KIND.PLAIN); m.blob(0, 0.3, 0, 1.5, 0.55, 1.1, q.pick(['#2f7f86', '#c96a3a', '#3f6fa0']), 5, { jag: 0.3 }); }
         kit.r = old;
@@ -750,13 +750,13 @@
       R.CROSSINGS.forEach((c) => { if (inside(c)) this.crossing(kit, c); });
       R.TUNNELS.forEach(([a, b], i) => { this.tube(kit, Math.max(a, s0), Math.min(b, s1)); if (inside(a)) this.portal(kit, a, 1, i); if (inside(b)) this.portal(kit, b, -1, i); });
       for (let i = 0; i < 3; i++) if (inside(2520 + i * 60)) this.truss(kit, 2520 + i * 60, 60, i);
-      if (s0 < NK.RIVER[1] && s1 > NK.RIVER[0]) this.riverWater(kit, Math.max(s0, NK.RIVER[0]), Math.min(s1, NK.RIVER[1]));
+      if (s0 < PG.RIVER[1] && s1 > PG.RIVER[0]) this.riverWater(kit, Math.max(s0, PG.RIVER[0]), Math.min(s1, PG.RIVER[1]));
       if (inside(11640)) this.viaduct(kit, 11640, 11720);
       if (inside(12330)) { kit.put(12335, -34, undefined, -0.5); P.lighthouse(kit, 17); }
       R.ENDS.forEach((s, i) => { if (inside(s)) this.buffer(kit, s, i ? -1 : 1); });
       if (inside(8800)) this.billboard(kit, 8805, 14, 'bill:1');
       for (const [p, sd] of [[this.path, this.dir], [this.pathB, -this.dir]]) this.trackSigns(kit, p, sd, inside);
-      // 三毛川の先の花畑と、町の広告塔
+      // 垂耳川の先の花畑と、町の広告塔
       if (inside(300)) this.billboard(kit, 330, 8.6, 'bill:1');
     }
     trackSigns(kit, p, sd, inside) {
@@ -782,7 +782,7 @@
       kit.put(s, -sd * (tun ? 4.05 : 4.85), 0, sd > 0 ? 0 : Math.PI);
       m.fx(tun ? KIND.INDOOR : KIND.PLAIN, 1, 0.3);
       if (!tun) { m.cyl(0, -0.8, -0.16, 0.09, 0.08, 5.1, 7, '#c9cdca', { open: true }); m.box(0, 2.6, -0.16, 0.5, 0.06, 0.4, '#8f9599'); for (let y = 0; y < 8; y++) m.box(0.16, 0 + y * 0.35, -0.16, 0.3, 0.03, 0.03, '#9aa0a0'); }
-      const y = NK.SIGNAL_Y, w = 0.62, h = 1.5;
+      const y = PG.SIGNAL_Y, w = 0.62, h = 1.5;
       m.box(0, y - 0.02, -0.09, w, h, 0.1, '#17181c'); m.cyl(0, y - 0.02 - 0.0, -0.09, 0.05, 0.05, 0.02, 4, '#17181c');
       for (let i = 0; i < 4; i++) { const yy = y + 0.2 + i * 0.36; for (let q = 0; q < 6; q++) { const a = Math.PI * (q / 6), b = Math.PI * ((q + 1) / 6), R0 = 0.155; m.quad([[Math.cos(a) * R0, yy + Math.sin(a) * R0, 0.24], [Math.cos(a) * R0, yy + Math.sin(a) * R0, -0.03], [Math.cos(b) * R0, yy + Math.sin(b) * R0, -0.03], [Math.cos(b) * R0, yy + Math.sin(b) * R0, 0.24]], '#0f1013'); m.quad([[Math.cos(a) * R0, yy + Math.sin(a) * R0, -0.03], [Math.cos(a) * R0, yy + Math.sin(a) * R0, 0.24], [Math.cos(b) * R0, yy + Math.sin(b) * R0, 0.24], [Math.cos(b) * R0, yy + Math.sin(b) * R0, -0.03]], '#24262c'); } }
       m.box(0, y - 0.42, -0.08, 0.5, 0.3, 0.05, '#f4f2ec'); m.fx(KIND.PLAIN);
@@ -799,8 +799,8 @@
 
     station(kit, st) {
       const { m, r } = kit, look = st.look, W = look === 'terminal' ? 6.2 : 4.6, L = 90, S = this.S;
-      const roofC = { terminal: '#e9edef', arcade: '#f0883a', river: '#f4f2ec', suburb: '#6f8ea0', country: '#5d5148', mountain: '#4f5b4a', port: '#2f7f94', beach: '#ffffff', cape: '#f4f2ec' }[look];
-      const postC = { terminal: '#5f7680', arcade: '#26242b', river: '#c93a2b', suburb: '#e9e6de', country: '#7a5236', mountain: '#6d4c34', port: '#e6ebec', beach: '#1f8fa6', cape: '#f0883a' }[look];
+      const roofC = { terminal: '#e9edef', arcade: '#e0a05a', river: '#f4f2ec', suburb: '#6f8ea0', country: '#5d5148', mountain: '#4f5b4a', port: '#2f7f94', beach: '#ffffff', cape: '#f4f2ec' }[look];
+      const postC = { terminal: '#5f7680', arcade: '#26242b', river: '#c93a2b', suburb: '#e9e6de', country: '#7a5236', mountain: '#6d4c34', port: '#e6ebec', beach: '#1f8fa6', cape: '#3a3336' }[look];
       const topC = { beach: '#cda66e', country: '#b5aa93', mountain: '#a89d88', cape: '#d6cfc0' }[look] || '#bbb6ab';
       const wood = look === 'country' || look === 'mountain' || look === 'beach';
       for (const sd of [-1, 1]) {
@@ -835,7 +835,7 @@
           Q(a, y + 0.5, b, y + 0.12, 0.14); Q(b, y + 0.12, c, y + 0.36, 0.14);
           for (const [xx, yy] of [[a, y + 0.5], [c, y + 0.36]]) m.box(xx, yy - 0.03, 0, 0.08, 0.24, span + 1.6, look === 'arcade' ? '#ffffff' : shade(roofC, 0.82));
           for (let i = 0; i < n; i++) { const z = -span / 2 + ((i + 0.5) * span) / n; m.fx(KIND.NIGHT, 2.2); m.box(sd * (EDGE + W * 0.38), y + 0.1, z, 0.16, 0.08, 1.5, '#fff6df', { bottom: 1 }); m.fx(KIND.PLAIN); m.glow(sd * (EDGE + W * 0.38), y, z, 3.4, wood ? '#ffc27a' : '#fff0d0'); }
-          if (look === 'arcade') for (let i = 0; i < Math.floor(span / 1.2); i++) m.box(a, y + 0.1, -span / 2 + 0.6 + i * 1.2, 0.06, 0.42, 1.2, ['#ffffff', '#f0883a', '#ffffff', '#26242b'][i % 4]);
+          if (look === 'arcade') for (let i = 0; i < Math.floor(span / 1.2); i++) m.box(a, y + 0.1, -span / 2 + 0.6 + i * 1.2, 0.06, 0.42, 1.2, ['#fff3dc', '#e8b06c', '#fff3dc', '#443a3e'][i % 4]);
         }
         // 外灯
         for (const z of [-L / 2 + 5, L / 2 - 5, ...(span < 30 ? [-24, 24] : [])]) { const p = this.line.pose(st.s, 0, 0); m.at(p.x, p.y, p.z, p.psi); const lx = sd * (EDGE + W - 0.5); m.fx(KIND.PLAIN); m.cyl(lx, PLAT, z, 0.07, 0.05, 3.4, 6, postC, { open: true }); m.fx(KIND.NIGHT, 2.6); m.blob(lx, PLAT + 3.5, z, 0.2, 0.2, 0.2, '#fff3d0', 1, { fine: true, jag: 0 }); m.fx(KIND.PLAIN); m.glow(lx, PLAT + 3.5, z, 4.6, wood ? '#ffbe6e' : '#ffe9c0'); }
@@ -872,9 +872,9 @@
       // 妻面の時計と、うしろの駅ビル
       kit.put(st.s, 0, 0); P.sign(kit, 'clock', 0, 7.2, 0.2, 1.7, 1.7, { back: true }); m.beam(0, 8.9, 0.1, 0, 11, 0.1, 0.1, 0.1, '#26242b');
       kit.put(66, 0, -0.7); P.block(kit, 44, 26, 7, 4); kit.put(82, 0, -0.7); m.fx(KIND.PLAIN); m.box(0, 0, -1, 26, 5.4, 2, '#d9d4c9', { win: [8, 1, 4007] });
-      P.sign(kit, 'st:suzumi', 0, 5.7, 0.2, 5.2, 2.2); kit.put(82, 0, -0.7, Math.PI); P.sign(kit, 'st:suzumi', 0, 5.7, 2.2, 5.2, 2.2);
+      P.sign(kit, 'st:kubiwa', 0, 5.7, 0.2, 5.2, 2.2); kit.put(82, 0, -0.7, Math.PI); P.sign(kit, 'st:kubiwa', 0, 5.7, 2.2, 5.2, 2.2);
     }
-    house_arcade(kit, st) { this.footbridge(kit, st, 34, '#f0883a', '#ffffff'); this.stationHouse(kit, st, -1, { w: 15, wall: '#f6f1e4', roof: '#26242b' }); }
+    house_arcade(kit, st) { this.footbridge(kit, st, 34, '#e0a05a', '#fff3dc'); this.stationHouse(kit, st, -1, { w: 15, wall: '#f6f1e4', roof: '#26242b' }); }
     house_river(kit, st) { this.stationHouse(kit, st, 1, { w: 12, wall: '#ffffff', roof: '#c93a2b' }); }
     house_suburb(kit, st) { this.footbridge(kit, st, -33, '#e9e6de', '#8fb0c0'); this.stationHouse(kit, st, 1, { w: 16, wall: '#e9e6de', roof: '#6f8ea0', flat: 1 }); }
     house_country(kit, st) {
@@ -889,10 +889,10 @@
     house_port(kit, st) { this.stationHouse(kit, st, 1, { w: 13, wall: '#e6ebec', roof: '#2f7f94' }); this.footbridge(kit, st, 34, '#e6ebec', '#2f7f94'); }
     house_beach(kit, st) { this.stationHouse(kit, st, 1, { w: 12, wall: '#ffffff', roof: '#1f8fa6' }); }
     house_cape(kit, st) {
-      this.stationHouse(kit, st, 1, { w: 15, wall: '#f6f4ee', roof: '#f0883a' });
+      this.stationHouse(kit, st, 1, { w: 15, wall: '#f6f4ee', roof: '#e0a05a' });
       const m = kit.m; // 終端のホームをつなぐ広場
       kit.put(12196, 0, 0); m.fx(KIND.GROUND, 1, 0.6); m.box(0, -1.6, 0, 16.6, PLAT + 1.6, 16, '#a8a296', { top: '#d6cfc0' }); m.fx(KIND.PLAIN);
-      for (const x of [-6, 6]) { kit.put(12194, x, PLAT); P.lamp(kit, 3.6, true); } kit.put(12192, 0, PLAT); for (const x of [-1.3, 1.3]) m.box(x, 0, 0, 0.1, 2.6, 0.1, '#55595d'); P.sign(kit, 'st:nekome', 0, 1.2, 0.08, 3.1, 1.3, { back: true });
+      for (const x of [-6, 6]) { kit.put(12194, x, PLAT); P.lamp(kit, 3.6, true); } kit.put(12192, 0, PLAT); for (const x of [-1.3, 1.3]) m.box(x, 0, 0, 0.1, 2.6, 0.1, '#55595d'); P.sign(kit, 'st:kurohana', 0, 1.2, 0.08, 3.1, 1.3, { back: true });
       for (let i = 0; i < 4; i++) { kit.put(12196 + (i % 2) * 3, -4.5 + i * 3, PLAT); P.person(kit, { umbrella: kit.wet, kid: i === 1 }); }
     }
     stationHouse(kit, st, sd, o) {
@@ -979,7 +979,7 @@
     }
 
     truss(kit, s, L, i) {
-      const m = kit.m, c = ['#f6f4ee', '#f0883a', '#3a3840'][i], c2 = shade(c, 0.86), X = 5.1, H = 7.6, n = 6, y = -0.5;
+      const m = kit.m, c = ['#fbe9cb', '#e0a560', '#3d3438'][i], c2 = shade(c, 0.86), X = 5.1, H = 7.6, n = 6, y = -0.5;
       kit.put(s + L / 2, 0, 0); m.fx(KIND.PLAIN);
       const z = (j) => L / 2 - 1 - (j * (L - 2)) / n;
       for (const q of [-1, 1]) {
@@ -1008,7 +1008,7 @@
       for (let s = a; s < b - 0.01; s += 20) for (const [d0, d1] of [[-W, -1100], [-1100, -330], [-330, -120], [-120, -40], [-40, 0], [0, 40], [40, 120], [120, 330], [330, 1100], [1100, W]]) { const e = Math.min(b, s + 20); m.fx(KIND.PADDY, 0.8); m.quad([pt(s, d0, y), pt(s, d1, y), pt(e, d1, y), pt(e, d0, y)], '#3f7d85'); }
       // 区画の外まで続く土手
       m.fx(KIND.GROUND, 0, 1);
-      for (const [s, e, q] of [[NK.RIVER[0], NK.RIVER[0] + 30, 1], [NK.RIVER[1], NK.RIVER[1] - 30, -1]]) if (s >= a - 0.1 && s <= b + 0.1) for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
+      for (const [s, e, q] of [[PG.RIVER[0], PG.RIVER[0] + 30, 1], [PG.RIVER[1], PG.RIVER[1] - 30, -1]]) if (s >= a - 0.1 && s <= b + 0.1) for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
         const d0 = 325 + i * 380, d1 = d0 + 380, f = [pt(s, sd * d0, 8), pt(s, sd * d1, 8), pt(e, sd * d1, 2), pt(e, sd * d0, 2)], c = shade(this.S.grass[0], 0.9);
         m.quad(sd * q > 0 ? f : [f[1], f[0], f[3], f[2]], c);
       }
@@ -1043,7 +1043,7 @@
       const board = this.boards[st.id] || (this.boards[st.id] = { value: 0 });
       const vhead = 'attribute vec4 bd; uniform float uBoard;';
       const vmain = `{ float t = clamp(uBoard * 1.5 - bd.w * .5, 0., 1.) * bd.z; transformed.xz += bd.xy * smoothstep(0., 1., t); transformed.y += abs(sin(t * 25.)) * .035 * step(.001, t) * step(t, .98); transformed.y -= step(.985, t) * 60.; }`;
-      const mat = NK.makeMaterial(this.U, { key: 'p', extra: { uBoard: board }, vhead, vmain });
+      const mat = PG.makeMaterial(this.U, { key: 'p', extra: { uBoard: board }, vhead, vmain });
       this.pmats.push(mat);
       const me = new T.Mesh(g, mat);
       me.receiveShadow = true; me.userData.people = st.id;
@@ -1051,7 +1051,7 @@
     }
     dispose() { this.mat.dispose(); this.matT.dispose(); this.glowMat.dispose(); this.pmats.forEach((m) => m.dispose()); }
   }
-  NK.SIGNAL_Y = 3.55;
-  NK.RIVER = [2494, 2724]; // 三毛川が横切る範囲
-  Object.assign(NK, { Scenery, Kit, CH, EDGE, PLAT, zoneOf });
+  PG.SIGNAL_Y = 3.55;
+  PG.RIVER = [2494, 2724]; // 垂耳川が横切る範囲
+  Object.assign(PG, { Scenery, Kit, CH, EDGE, PLAT, zoneOf });
 })();

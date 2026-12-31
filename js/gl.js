@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const T = window.THREE;
 
   /* ───────── 種類(fx.x) ───────── */
@@ -519,7 +519,7 @@
           ff *= 1. - max(indoorF, 0.) * .85;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, ff * (1. - uDark * .0));`);
     };
-    m.customProgramCacheKey = () => 'nk' + (o.key || '') + (o.map ? 'm' : '');
+    m.customProgramCacheKey = () => 'pg' + (o.key || '') + (o.map ? 'm' : '');
     return m;
   }
 
@@ -554,5 +554,5 @@
     return o;
   }
 
-  Object.assign(NK, { KIND, rng, hash2, noise2, fbm, rgb, mixc, shade, Mesher, makeUniforms, makeMaterial, makeGlowMaterial, glowPoints, FOG_GLSL });
+  Object.assign(PG, { KIND, rng, hash2, noise2, fbm, rgb, mixc, shade, Mesher, makeUniforms, makeMaterial, makeGlowMaterial, glowPoints, FOG_GLSL });
 })();

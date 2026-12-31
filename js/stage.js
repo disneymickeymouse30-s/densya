@@ -3,12 +3,12 @@
  */
 (function () {
   'use strict';
-  const NK = (window.NK = window.NK || {});
+  const PG = (window.PG = window.PG || {});
   const T = window.THREE, R = window.Rail;
   const { clamp, lerp } = R;
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-  const CH = NK.CH;
+  const CH = PG.CH;
 
   const TIERS = [
     { name: '軽い', dpr: 1, shadow: 0, ahead: 900, back: 160, dens: 0.35, sky: 2048, parts: 0.4 },
@@ -19,14 +19,14 @@
   /* ───────── 花びら・落ち葉・雪・雨 ───────── */
   class Drift {
     constructor(kind, U, k) {
-      const r = NK.rng(3), rain = kind === 'rain', n = Math.round({ rain: 2600, snow: 2400, petal: 420, leaf: 240 }[kind] * k);
+      const r = PG.rng(3), rain = kind === 'rain', n = Math.round({ rain: 2600, snow: 2400, petal: 420, leaf: 240 }[kind] * k);
       this.kind = kind;
       this.size = { rain: [34, 16, 34], snow: [44, 20, 44], petal: [56, 14, 56], leaf: [60, 16, 60] }[kind];
       const p = [], q = [];
       for (let i = 0; i < n; i++) { const a = [r(), r(), r()], b = [r(), r(), r()]; for (let e = 0; e < (rain ? 2 : 1); e++) { p.push(...a); q.push(e, b[0], b[1], b[2]); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('q', new T.BufferAttribute(new Float32Array(q), 4));
       const C = { rain: ['#c9d6dd', '#e8f0f4'], snow: ['#ffffff', '#eef3ff'], petal: ['#fbc9d8', '#fff0f4'], leaf: ['#e0772a', '#e8b437'] }[kind];
-      this.u = Object.assign({ uSize: { value: new T.Vector3(...this.size) }, uVel: { value: new T.Vector3() }, uShow: { value: 1 }, uScale: { value: 600 }, uC0: { value: NK.v3(C[0]) }, uC1: { value: NK.v3(C[1]) } }, U);
+      this.u = Object.assign({ uSize: { value: new T.Vector3(...this.size) }, uVel: { value: new T.Vector3() }, uShow: { value: 1 }, uScale: { value: 600 }, uC0: { value: PG.v3(C[0]) }, uC1: { value: PG.v3(C[1]) } }, U);
       const fall = { rain: 9, snow: 1.25, petal: 0.75, leaf: 1.0 }[kind], wind = { rain: 1.6, snow: 1.1, petal: 1.3, leaf: 1.5 }[kind];
       this.mat = new T.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: this.u,
@@ -66,12 +66,12 @@
       this.setTier(o.tier === undefined ? 2 : o.tier);
       this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
       this.line = new R.Line();
-      this.U = NK.makeUniforms();
+      this.U = PG.makeUniforms();
       this.scene = new T.Scene();
       this.cam = new T.PerspectiveCamera(50, 1, 0.4, 6000);
-      this.sky = new NK.Sky(r, this.U);
+      this.sky = new PG.Sky(r, this.U);
       this.scene.add(this.sky.mesh, this.sky.water, this.sky.land);
-      { const a = this.line.pose(NK.RIVER[0], 0, 0), b = this.line.pose(NK.RIVER[1], 0, 0), l = Math.hypot(b.x - a.x, b.z - a.z), u = this.sky.land.material.uniforms; u.uRiv.value.set((a.x + b.x) / 2, (a.z + b.z) / 2, (b.x - a.x) / l, (b.z - a.z) / l); u.uRivW.value = l / 2; }
+      { const a = this.line.pose(PG.RIVER[0], 0, 0), b = this.line.pose(PG.RIVER[1], 0, 0), l = Math.hypot(b.x - a.x, b.z - a.z), u = this.sky.land.material.uniforms; u.uRiv.value.set((a.x + b.x) / 2, (a.z + b.z) / 2, (b.x - a.x) / l, (b.z - a.z) / l); u.uRivW.value = l / 2; }
       this.hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1);
       this.sun = new T.DirectionalLight(0xffffff, 1);
       this.scene.add(this.hemi, this.sun, this.sun.target);
@@ -121,29 +121,29 @@
       this.unload();
       const token = (this.token = {}); this.loading = true;
       this.run = run; this.dir = run.dir;
-      if (!this.signs) this.signs = NK.makeSigns(this.aniso);
+      if (!this.signs) this.signs = PG.makeSigns(this.aniso);
       const s0 = run.dir > 0 ? x0 : R.LEN - x0;
       const p = this.sky.set(run.sky, Math.min(this.Q.sky, this.r.capabilities.maxTextureSize), run.sky === 'noon' ? 2 : 1, s0 > 7600);
       const U = this.U;
       U.uSnow.value = run.weather === 'snow' ? 1 : 0; U.uWet.value = run.weather === 'rain' ? 1 : 0; U.uWind.value = run.weather === 'rain' ? 1.8 : 1;
       this.sun.color.set(p.sun); this.sun.intensity = p.sunI; this.hemi.color.set(p.sky); this.hemi.groundColor.set(p.ground); this.hemi.intensity = p.hemi; this.P0 = p;
       this.setupShadow();
-      this.sc = new NK.Scenery(this.line, U, { season: run.season, weather: run.weather, night: p.night, dir: run.dir, signs: this.signs, density: this.Q.dens });
-      const g = this.sc.S.grass[0]; this.sky.land.material.uniforms.uCol.value = NK.v3(g).lerp(NK.v3('#a8a596'), 0.3);
-      this.own = new NK.TrainModel('mike', this.sc, this.aniso, { own: true });
-      this.other = [new NK.TrainModel('tora', this.sc, this.aniso), new NK.TrainModel('kuro', this.sc, this.aniso)];
-      this.lead = new NK.TrainModel('saba', this.sc, this.aniso);
+      this.sc = new PG.Scenery(this.line, U, { season: run.season, weather: run.weather, night: p.night, dir: run.dir, signs: this.signs, density: this.Q.dens });
+      const g = this.sc.S.grass[0]; this.sky.land.material.uniforms.uCol.value = PG.v3(g).lerp(PG.v3('#a8a596'), 0.3);
+      this.own = new PG.TrainModel('fawn', this.sc, this.aniso, { own: true });
+      this.other = [new PG.TrainModel('apricot', this.sc, this.aniso), new PG.TrainModel('black', this.sc, this.aniso)];
+      this.lead = new PG.TrainModel('silver', this.sc, this.aniso);
       this.lead.head.visible = false; for (const t of this.other) t.tail.visible = true;
       for (const t of [this.own, this.lead, ...this.other]) { this.scene.add(t.group); t.group.visible = false; }
       this.path = new R.Path(this.line, run.dir, 85); this.pathB = new R.Path(this.line, -run.dir, 85);
-      this.lampsB = new NK.Lamps(this.line, this.pathB, -run.dir, U); this.lampsB.update(); this.scene.add(this.lampsB.obj);
+      this.lampsB = new PG.Lamps(this.line, this.pathB, -run.dir, U); this.lampsB.update(); this.scene.add(this.lampsB.obj);
       this.lamps = null;
       this.drift = null;
       const dk = run.weather === 'rain' ? 'rain' : run.weather === 'snow' ? 'snow' : run.season === 'spring' ? 'petal' : run.season === 'autumn' ? 'leaf' : null;
       if (dk) { this.drift = new Drift(dk, U, this.Q.parts); this.scene.add(this.drift.obj); }
-      this.gulls = new NK.Gulls(10); this.scene.add(this.gulls.obj); this.gulls.obj.visible = false;
+      this.gulls = new PG.Gulls(10); this.scene.add(this.gulls.obj); this.gulls.obj.visible = false;
       const wc = p.night > 0.8 ? 0.25 : p.night > 0.4 ? 0.7 : 1; this.gulls.mat.uniforms.uC.value.set(wc, wc, wc);
-      this.kid = new NK.Kid(this.sc); this.deer = new NK.Deer(this.sc);
+      this.kid = new PG.Kid(this.sc); this.deer = new PG.Deer(this.sc);
       this.scene.add(this.kid.group, this.deer.group); this.kid.group.visible = this.deer.group.visible = false;
       this.beam = null;
       if (p.night > 0.4) this.makeBeam(p.night);
@@ -210,19 +210,19 @@
     }
 
     /* ───────── 1 コマ ───────── */
-    /** drive の状態を写す。view = 'cab' | 'cat' | 'out' | 'stop' | 'title' */
+    /** drive の状態を写す。view = 'cab' | 'pug' | 'out' | 'stop' | 'title' */
     update(drive, dt, view) {
       this.time += dt;
       const U = this.U, tr = drive.train, f = this.dir, path = drive.path, x = tr.x, s = path.s(x);
       U.uTime.value = this.time;
-      if (!this.lamps) { this.lamps = new NK.Lamps(this.line, path, f, U); this.scene.add(this.lamps.obj); }
+      if (!this.lamps) { this.lamps = new PG.Lamps(this.line, path, f, U); this.scene.add(this.lamps.obj); }
       this.lamps.update();
       if (view !== this.view) { this.view = view; this.trackCam = null; this.viewT = 0; }
       this.viewT = (this.viewT || 0) + dt;
       if (!this.loading) this.stream(s, this.busy ? 9 : 3.2);
       // 自分の列車
       this.own.place(this.line, f, x, this.motion * clamp(tr.v / 22, 0, 1));
-      this.own.group.visible = view !== 'cab' && view !== 'cat';
+      this.own.group.visible = view !== 'cab' && view !== 'pug';
       const st = drive.stops[drive.cur], door = drive.state === 'dwell' ? ss(0.2, 1.1, drive.stateT) : drive.state === 'closing' ? 1 - ss(0.8, 1.8, drive.stateT) : drive.state === 'done' ? ss(0.5, 1.4, this.viewT) : 0;
       this.own.doors(door, 0);
       if (st && this.sc.boards[st.st.id]) { const b = this.sc.boards[st.st.id]; if (drive.state === 'dwell') b.value = Math.max(b.value, ss(1.4, 8.5, drive.stateT)); else if (drive.state === 'closing' || drive.state === 'ready') b.value = 1; }
@@ -236,7 +236,7 @@
       const eye = this.camera(drive, dt, view, x);
       const tun = this.line.inTunnel(eye) ? 1 : 0;
       this.glare = damp(this.glare, 0, 1.5, dt);
-      if (this.inTun === 1 && !tun) this.glare = view === 'cab' || view === 'cat' ? 0.9 * (1 - this.P0.night) + 0.05 : 0;
+      if (this.inTun === 1 && !tun) this.glare = view === 'cab' || view === 'pug' ? 0.9 * (1 - this.P0.night) + 0.05 : 0;
       this.inTun = tun;
       this.sky.show(eye > 7615 ? 1 : 0);
       this.sky.follow(this.cam);
@@ -249,13 +249,13 @@
       for (const c of R.CROSSINGS) { const d = (c - s) * f; if (d > -70 && d < 620) bl = 1; for (const o of this.traffic.list) if (Math.abs(c - o.s) < 300) bl = 1; }
       U.uBlink.value = bl;
       // 光と影
-      const k = view === 'cab' || view === 'cat' ? 1 : tun ? 0.22 : view === 'stop' ? 1.3 : 1;
+      const k = view === 'cab' || view === 'pug' ? 1 : tun ? 0.22 : view === 'stop' ? 1.3 : 1;
       this.hemi.intensity = this.P0.hemi * k;
       this.shadowAt(eye);
       const sc = this.pscale;
       this.sc.glowMat.uniforms.uScale.value = sc; this.lamps.mat.uniforms.uScale.value = this.lampsB.mat.uniforms.uScale.value = sc;
       if (this.drift) {
-        const u = this.drift.u, v = tr.v * (view === 'cab' || view === 'cat' ? 1 : 0);
+        const u = this.drift.u, v = tr.v * (view === 'cab' || view === 'pug' ? 1 : 0);
         u.uScale.value = sc; u.uVel.value.set(Math.sin(psi) * v, 0, -Math.cos(psi) * v);
         const roof = Math.abs(eye - 150) < 62;
         u.uShow.value = damp(u.uShow.value, tun || roof ? 0 : 1, 9, dt); this.drift.obj.visible = u.uShow.value > 0.02;
@@ -268,7 +268,7 @@
     others(drive, dt) {
       const q = this.traffic, f = this.dir, x = drive.train.x;
       if (drive.state === 'run' && drive.next !== q.leg) {
-        q.leg = drive.next; const a = drive.stops[drive.cur], b = drive.stops[drive.next], L = b.x - a.x, r = NK.rng(drive.next * 7 + drive.run.no.length);
+        q.leg = drive.next; const a = drive.stops[drive.cur], b = drive.stops[drive.next], L = b.x - a.x, r = PG.rng(drive.next * 7 + drive.run.no.length);
         q.at = L > 850 ? [a.x + L * r.r(0.12, 0.3)] : []; if (L > 3200) q.at.push(a.x + L * 0.62);
       }
       if (q.at && q.at.length && x > q.at[0] && drive.state === 'run') {
@@ -304,8 +304,8 @@
     camera(drive, dt, view, x) {
       const f = this.dir, L = this.line, path = drive.path, tr = drive.train, c = this.cam, S = (v) => path.s(v);
       const drop = view === 'stop' ? this.drop || 0 : 0; if (drop !== (this.dropNow || 0)) { this.dropNow = drop; this.fov(); }
-      if (view === 'cab' || view === 'cat') {
-        const cat = view === 'cat', ex = x - (cat ? 0.35 : 1.5), a = L.pose(S(ex), -f * 1.9, 0, this.tmp);
+      if (view === 'cab' || view === 'pug') {
+        const low = view === 'pug', ex = x - (low ? 0.35 : 1.5), a = L.pose(S(ex), -f * 1.9, 0, this.tmp);
         const psi = a.psi + (f > 0 ? 0 : Math.PI), ax = a.x, ay = a.y, az = a.z;
         const g = (L.height(S(ex + 6)) - L.height(S(ex - 6))) / 12, far = L.heading(S(ex + 26)) - a.psi;
         const cant = f * L.cant(S(ex)), V = tr.v, k = this.motion;
@@ -313,13 +313,13 @@
         const h = this.shake, t = this.time, amp = clamp(V / 24, 0, 1) * k;
         h.p = damp(h.p, clamp(tr.felt || 0, -4, 3) * 0.0042 * k, 5, dt);
         const bob = (Math.sin(x * 0.503) * 0.5 + Math.sin(x * 0.251 + 1) * 0.5) * 0.0075 * amp, sway = (Math.sin(t * 2.1 + x * 0.01) * 0.6 + Math.sin(t * 3.7) * 0.4) * 0.0035 * amp;
-        const ox = cat ? 0.12 : -0.42, oy = cat ? 1.98 : 2.62;
+        const ox = low ? 0.12 : -0.42, oy = low ? 1.98 : 2.62;
         c.position.set(ax + Math.cos(psi) * ox, ay + oy + bob, az + Math.sin(psi) * ox);
         c.rotation.order = 'YXZ';
         c.rotation.y = -(psi + clamp(far * 0.5, -0.09, 0.09)) + sway * 0.4;
-        c.rotation.x = Math.atan(g) - (cat ? 0.012 : 0.042) + h.p + bob * 0.12;
+        c.rotation.x = Math.atan(g) - (low ? 0.012 : 0.042) + h.p + bob * 0.12;
         c.rotation.z = -cant * 0.75 + sway;
-        const want = cat ? 62 : 50; if (this.want !== want) { this.want = want; this.fov(want); }
+        const want = low ? 62 : 50; if (this.want !== want) { this.want = want; this.fov(want); }
         c.near = 0.4; c.updateProjectionMatrix();
         return S(ex);
       }
@@ -328,7 +328,7 @@
         // ホームから、乗り降りを見る
         if (this.want !== 54) { this.want = 54; this.fov(54); }
         const st = drive.stops[drive.cur], c0 = path.x(st.st.s), side = -f, t = this.viewT, e = ss(0, 14, t), last = drive.state === 'done';
-        const cx = last ? lerp(c0 + 35, c0 + 32.5, e) : lerp(c0 + 24, c0 + 13, e), cd = side * (last ? lerp(6.0, 5.4, e) : lerp(4.95, 5.35, e)), ch = NK.PLAT + (last ? lerp(1.9, 1.55, e) : 2.45);
+        const cx = last ? lerp(c0 + 35, c0 + 32.5, e) : lerp(c0 + 24, c0 + 13, e), cd = side * (last ? lerp(6.0, 5.4, e) : lerp(4.95, 5.35, e)), ch = PG.PLAT + (last ? lerp(1.9, 1.55, e) : 2.45);
         const a = L.pose(S(cx), cd, ch, this.tmp); c.position.set(a.x, a.y, a.z);
         const b = L.pose(S(last ? c0 + 22 : cx - 12), side * (last ? 1.6 : 3.35), last ? 2.15 : 2.0, this.tmp); this.look.set(b.x, b.y, b.z); c.up.set(0, 1, 0); c.lookAt(this.look);
         return S(cx);
@@ -364,7 +364,7 @@
     shadowAt() {
       const s = this.sun; if (!this.Q.shadow) return;
       const c = this.cam, d = this.v.set(0, 0, -1).applyQuaternion(c.quaternion); d.y = 0; d.normalize();
-      const w = this.shadowW, back = this.view === 'cab' || this.view === 'cat' ? w * 0.8 : 26;
+      const w = this.shadowW, back = this.view === 'cab' || this.view === 'pug' ? w * 0.8 : 26;
       const tx = c.position.x + d.x * back, ty = c.position.y - 2, tz = c.position.z + d.z * back, dir = this.U.uSunDir.value, t = (2 * w) / this.Q.shadow;
       // 影のちらつきを抑えるため、影の絵の 1 マス単位で動かす
       const rx = this._rx || (this._rx = new T.Vector3()), ry = this._ry || (this._ry = new T.Vector3());
@@ -390,5 +390,5 @@
     }
   }
 
-  Object.assign(NK, { Stage, TIERS });
+  Object.assign(PG, { Stage, TIERS });
 })();
