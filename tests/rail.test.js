@@ -248,3 +248,39 @@ test('時刻の表示', () => {
   assert.equal(R.clockText(R.HMS(24, 1, 0)), '0:01:00');
   assert.equal(R.clockText(R.HMS(23, 59, 59), false), '23:59');
 });
+
+test('一覧に出す所要時間が、時刻表と合っている', () => {
+  for (const run of R.RUNS) {
+    const s = R.makePlan(line, run, R.MODES.normal.slack).stops, t = (s[s.length - 1].arr - s[0].dep) / 60;
+    assert.ok(Math.abs(t - run.min) < 0.75, `${run.no}: 一覧 ${run.min} 分、時刻表 ${t.toFixed(1)} 分`);
+  }
+});
+
+test('確認できるのは手前の信号だけ。停車駅の出発信号は停まってから', () => {
+  const d = new R.Drive(line, R.RUNS[0], { mode: 'normal' }), a = new R.Demo(d);
+  assert.equal(d.asking, null, '扉が開いているあいだは確認しない');
+  let past = 0, ready = 0;
+  for (let i = 0; i < 3600 * 4 && d.state !== 'done'; i++) {
+    a.step(DT); d.step(DT);
+    const g = d.asking;
+    if (g && d.state === 'run' && g.x > d.target.x) past++;
+    if (g && d.state === 'ready') { assert.equal(g.kind, 'start'); ready++; }
+  }
+  assert.equal(past, 0); assert.ok(ready > 0);
+  const c = d.result().count;
+  assert.equal(c.confirmed, c.signals, 'お手本は通過した信号をすべて確認している');
+});
+
+test('時刻表とのずれ: 定刻なら 0 に近く、出おくれると + になる', () => {
+  const run = (hold) => {
+    const d = new R.Drive(line, R.RUNS[0], { mode: 'normal' }), a = new R.Demo(d); let t = 0, n = 0, sum = 0;
+    for (let i = 0; i < 3600 * 2; i++) {
+      if (d.state === 'run' && d.cur === 0 && t < hold) { t += DT; d.setNotch(-4); } else a.step(DT);
+      d.step(DT);
+      if (d.state === 'run' && d.cur === 0 && d.dist < 600 && d.dist > 400) { sum += d.lateness(); n++; assert.ok(d.scheduled() >= d.stops[0].x); }
+      if (d.cur > 0) break;
+    }
+    return sum / n;
+  };
+  assert.ok(Math.abs(run(0)) < 6); assert.ok(run(20) > 9);
+});

@@ -425,37 +425,37 @@
   // from / to / pass は STATIONS の番号
   const RUNS = [
     {
-      id: 'haru', no: '101', title: '花とはじめての朝', kind: '普通', dir: 1, from: 0, to: 3, pass: [],
+      id: 'haru', no: '101', title: '花とはじめての朝', kind: '普通', min: 6, dir: 1, from: 0, to: 3, pass: [],
       start: HMS(7, 12), season: 'spring', sky: 'morning', weather: 'clear', headway: 260, delay: [],
       note: 'はじめて乗る人へ。やさしい 3 区間です。',
       events: [{ kind: 'kid', s: 3010, side: -1 }],
     },
     {
-      id: 'natsu', no: '322', title: 'ひまわりの昼下がり', kind: '普通', dir: -1, from: 5, to: 2, pass: [],
+      id: 'natsu', no: '322', title: 'ひまわりの昼下がり', kind: '普通', min: 7, dir: -1, from: 5, to: 2, pass: [],
       start: HMS(13, 40), season: 'summer', sky: 'noon', weather: 'clear', headway: 260, delay: [],
       note: '峠から下り坂つづき。ゆるめても加速します。',
       events: [{ kind: 'kid', s: 4480, side: 1 }],
     },
     {
-      id: 'tsuyu', no: '215', title: 'あじさい雨の峠', kind: '普通', dir: 1, from: 3, to: 6, pass: [],
+      id: 'tsuyu', no: '215', title: 'あじさい雨の峠', kind: '普通', min: 8, dir: 1, from: 3, to: 6, pass: [],
       start: HMS(16, 5), season: 'rainy', sky: 'rain', weather: 'rain', headway: 260, delay: [],
       note: '線路がすべります。P4 と B6 から先は使わないのがこつ。',
       events: [{ kind: 'deer', s: 6480 }],
     },
     {
-      id: 'aki', no: '417', title: '夕やけ海岸', kind: '普通', dir: 1, from: 5, to: 8, pass: [],
+      id: 'aki', no: '417', title: '夕やけ海岸', kind: '普通', min: 7, dir: 1, from: 5, to: 8, pass: [],
       start: HMS(17, 2), season: 'autumn', sky: 'sunset', weather: 'clear', headway: 260, delay: [],
       note: '長いトンネルを抜けると海です。終点は行き止まり。',
       events: [{ kind: 'kid', s: 10390, side: 1 }],
     },
     {
-      id: 'yoru', no: '530', title: '星をはこぶ終電', kind: '普通', dir: -1, from: 8, to: 5, pass: [],
+      id: 'yoru', no: '530', title: '星をはこぶ終電', kind: '普通', min: 7, dir: -1, from: 8, to: 5, pass: [],
       start: HMS(23, 8), season: 'autumn', sky: 'night', weather: 'clear', headway: 170, delay: [[6, 55]],
       note: '前の列車がおくれがち。信号をよく見て。',
       events: [{ kind: 'deer', s: 8460 }],
     },
     {
-      id: 'yuki', no: '801', title: '雪あかりの快速', kind: '快速', dir: 1, from: 0, to: 8, pass: [1, 3, 4, 7],
+      id: 'yuki', no: '801', title: '雪あかりの快速', kind: '快速', min: 15, dir: 1, from: 0, to: 8, pass: [1, 3, 4, 7],
       start: HMS(6, 34), season: 'winter', sky: 'dawn', weather: 'snow', headway: 420, delay: [],
       note: '全線 12 km。4 つの駅を通過します。',
       events: [{ kind: 'deer', s: 6480 }, { kind: 'kid', s: 9560, side: 1 }],
@@ -656,6 +656,26 @@
     }
     get limit() { return Math.min(this.path.limit(this.train.x), this.sigLimit); }
 
+    /** 時刻表どおりなら、いまどこにいるはずか */
+    scheduled() {
+      const tr = this.plan.track, t = this.clock - this.shift;
+      if (t <= tr[0][0]) return tr[0][1];
+      let i = this.schedK || 1;
+      if (tr[i - 1][0] > t) i = 1;
+      while (i < tr.length - 1 && tr[i][0] < t) i++;
+      this.schedK = i;
+      const a = tr[i - 1], b = tr[i];
+      return lerp(a[1], b[1], clamp((t - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1));
+    }
+    /** 時刻表とのずれ(秒)。+ がおくれ。駅のあいだだけで意味を持つ */
+    lateness() {
+      const tr = this.plan.track, x = this.train.x;
+      let lo = 0, hi = tr.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tr[m][1] > x) hi = m; else lo = m; }
+      const a = tr[lo], b = tr[hi], t = b[1] > a[1] ? lerp(a[0], b[0], clamp((x - a[1]) / (b[1] - a[1]), 0, 1)) : a[0];
+      return this.clock - this.shift - t;
+    }
+
     nextSignal(range) {
       const x = this.train.x;
       for (const g of this.path.signals) {
@@ -665,13 +685,21 @@
       return null;
     }
 
+    /** いま確認できる信号。停車する駅の出発信号は、停まってから */
+    get asking() {
+      if (this.state !== 'run' && this.state !== 'ready') return null;
+      const g = this.nextSignal(260);
+      if (!g || this.confirmedSet.has(g.i)) return null;
+      if (this.state === 'run' && this.target && g.x > this.target.x) return null;
+      return g;
+    }
+
     /** 確認(指差喚呼) */
     confirm() {
       if (this.state === 'done') return false;
-      const g = this.nextSignal(260);
-      if (g && !this.confirmedSet.has(g.i) && (this.state === 'run' || this.state === 'ready')) {
+      const g = this.asking;
+      if (g) {
         this.confirmedSet.add(g.i);
-        this.count.confirmed++;
         this.emit('confirm', { text: g.name + '、' + ASPECT[g.aspect].name, sig: g });
         return true;
       }
@@ -815,6 +843,7 @@
       for (const g of this.path.signals) {
         if (g.x > a && g.x <= b) {
           this.count.signals++;
+          if (this.confirmedSet.has(g.i)) this.count.confirmed++;
           const asp = g.aspect;
           this.sigAt = g.i;
           if (asp === 'R') {
@@ -836,7 +865,7 @@
         const d = t.x - this.train.x;
         if (t.state === 'wait' && d < 520 && !t.seen) { t.seen = true; this.emit('spot', { thing: t }); }
         if (t.kind === 'deer' && t.state === 'wait') {
-          if (this.mode.guard && d < 170) {
+          if (this.mode.guard && d < 110) {
             t.state = 'flee'; t.t = 0; this.emit('deer_flee', { thing: t, self: true });
           } else if (d < 75) {
             t.state = 'flee'; t.t = 0; this.count.deerMiss++;
@@ -955,8 +984,8 @@
       const n = this.auto.decide(d.autoView(), this.acc);
       this.acc = 0;
       if (n !== d.notch) d.setNotch(n);
-      const g = d.nextSignal(150);
-      if (g && !d.confirmedSet.has(g.i)) d.confirm();
+      const g = d.asking;
+      if (g && g.x - d.train.x < 150) d.confirm();
       for (const t of d.things) if (t.state === 'wait' && t.x - d.train.x < 230 && t.x > d.train.x) d.horn();
     }
   }

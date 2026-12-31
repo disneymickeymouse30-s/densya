@@ -234,7 +234,8 @@
       for (const s of [-1, 1]) { m.cyl(s * 0.13, 1.8, -0.76, 0.06, 0.01, 0.2, 5, c); m.beam(s * 0.06, 1.82, -0.78, s * 0.2, 2.16, -0.7, 0.035, 0.035, '#d8c3a0'); m.beam(s * 0.2, 2.16, -0.7, s * 0.16, 2.36, -0.84, 0.03, 0.03, '#d8c3a0'); m.beam(s * 0.15, 2.04, -0.74, s * 0.24, 2.12, -0.9, 0.03, 0.03, '#d8c3a0'); }
       m.blob(0, 1.06, 0.62, 0.13, 0.15, 0.1, w, 2, { fine: true, smooth: true, jag: 0 });
       for (const [x, z] of [[-0.12, 0.2], [0.12, 0.05], [-0.1, -0.15], [0.14, 0.34]]) m.blob(x * 1.5, 1.22, z, 0.045, 0.03, 0.045, w, 1);
-      this.body = new T.Mesh(m.build(), sc.mat); this.group.add(this.body);
+      m.fx(KIND.NIGHT, 3); for (const s of [-1, 1]) m.blob(s * 0.115, 1.765, -0.93, 0.03, 0.03, 0.03, '#ffe08a', 6, { jag: 0 }); // 夜は目が光る
+      this.body = new T.Mesh(m.build(), sc.mat); this.group.add(this.body); this.group.scale.setScalar(1.3);
       for (const [x, z] of [[-0.15, -0.4], [0.15, -0.4], [-0.15, 0.42], [0.15, 0.42]]) { const l = new Mesher(); l.at(0, 0, 0, 0); l.fx(KIND.PLAIN); l.beam(0, 0, 0, 0, -0.84, 0, 0.085, 0.1, shade(c, 0.86)); l.box(0, -0.92, 0, 0.09, 0.1, 0.12, '#3a2a1e'); const q = new T.Mesh(l.build(), sc.mat); q.position.set(x, 0.92, z); this.legs.push(q); this.group.add(q); }
       this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     }

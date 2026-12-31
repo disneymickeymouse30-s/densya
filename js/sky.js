@@ -61,11 +61,13 @@
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
     float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
     float puff(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { float n = vn(p); s += a * (1. - abs(n * 2. - 1.)); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
+    // 真南の継ぎ目で左右の模様がつながるように、反対の端の値へ混ぜていく
+    float puffA(float az, float k, float y, float seed){ float n = puff(vec2(az * k, y) + seed); if (az > 2.4) n = mix(n, puff(vec2((az - 6.2831853) * k, y) + seed), smoothstep(2.4, 3.1415927, az)); return n; }
     // 入道雲。地平線から盛り上がる
     float cumulus(float az, float el, float seed, float hgt){
       vec2 c = vec2(cos(az), sin(az));
       float env = smoothstep(.40, .78, vn(c * 2.3 + seed)) * hgt + .012;
-      float bump = (puff(vec2(az * 7., el * 9.) + seed) - .45) * .11 + (puff(vec2(az * 21., el * 26.) + seed) - .45) * .035;
+      float bump = (puffA(az, 7., el * 9., seed) - .45) * .11 + (puffA(az, 21., el * 26., seed) - .45) * .035;
       return env + bump * smoothstep(0., .1, env) - el;
     }
     float ridge(vec2 c, float f, float seed){ float a = .5, s = 0.; vec2 p = c * f + seed; for (int i = 0; i < 6; i++) { s += a * (1. - abs(vn(p) * 2. - 1.)); p = p * 2.07 + 3.7; a *= .48; } return s; }
@@ -82,7 +84,7 @@
         vec2 q = vec2(az * cos(el) * 150., el * 150.); vec2 id = floor(q); float h = h1(id + 9.);
         float st = step(.965, h) * smoothstep(.42, .05, length(fract(q) - .5 - (vec2(h1(id + 3.), h1(id + 5.)) - .5) * .5));
         c += st * (.35 + .65 * h1(id)) * uStar * smoothstep(.02, .25, el) * mix(vec3(.8, .88, 1.), vec3(1., .9, .75), h1(id + 1.));
-        float mw = fbm(vec2(az * 1.2, el * 3.) + 4.) * exp(-pow((el - .75 - sin(az + 1.) * .5) * 2.6, 2.));
+        float mw = fbm(vec2(cos(az), sin(az)) * 1.6 + el * 2. + 4.) * exp(-pow((el - .75 - sin(az + 1.) * .5) * 2.6, 2.));
         c += vec3(.10, .12, .2) * mw * uStar;
       }
       // 太陽のまわり
@@ -106,7 +108,7 @@
       if (uCu > .01) for (int i = 0; i < 2; i++) {
         float fi = float(i), e = cumulus(az, el, uSeed * 1.7 + fi * 5.3, (.30 - fi * .13) * uCu);
         float k = smoothstep(.0, .012, e) * smoothstep(-.01, .05, el);
-        float sh = puff(vec2(az * 9., el * 12.) + 2. + fi * 3.), side = .5 + .5 * sin(az - atan(uSun.x, -uSun.z));
+        float sh = puffA(az, 9., el * 12., 2. + fi * 3.), side = .5 + .5 * sin(az - atan(uSun.x, -uSun.z));
         float li = clamp(.42 + (sh - .45) * 1.5 + smoothstep(.12, .0, e) * .45 + el * .9 - fi * .06, 0., 1.);
         vec3 cc = mix(uCd, uCl, li); cc = mix(cc, uSunC * 1.04, pow(mu, 5.) * .35 * min(uHalo, 1.));
         c = mix(c, mix(cc, edge, smoothstep(.13, .0, el) * .75), k * (.95 - fi * .1)); side += 0.;

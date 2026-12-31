@@ -9,6 +9,7 @@ import glob
 import io
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fontTools import subset
@@ -58,25 +59,47 @@ def cut(path, chars):
     return buf
 
 
+def tabular(font):
+    """数字の幅をそろえる(時計や速度の表示が左右に揺れないように)"""
+    cmap, hmtx, glyf = font.getBestCmap(), font["hmtx"], font["glyf"]
+    names = [cmap[ord(c)] for c in "0123456789"]
+    wide = max(hmtx[n][0] for n in names)
+    for n in names:
+        adv, lsb = hmtx[n]
+        dx = (wide - adv) // 2
+        g = glyf[n]
+        if dx and g.numberOfContours > 0:
+            g.coordinates.translate((dx, 0))
+            g.recalcBounds(glyf)
+        hmtx[n] = (wide, lsb + dx)
+
+
+def make(job):
+    out, pkg, w, chars = job
+    base = SRC / pkg / "files"
+    jp = base / f"{pkg}-japanese-{w}-normal.woff2"
+    la = base / f"{pkg}-latin-{w}-normal.woff2"
+    lcm = set(TTFont(la).getBestCmap())
+    jcm = set(TTFont(jp).getBestCmap())
+    lat = "".join(c for c in chars if ord(c) in lcm)
+    jpn = "".join(c for c in chars if ord(c) in jcm and ord(c) not in lcm)
+    missing = "".join(c for c in chars if ord(c) not in lcm and ord(c) not in jcm)
+    font = Merger().merge([cut(la, lat), cut(jp, jpn)])
+    tabular(font)
+    font.flavor = "woff2"
+    p = ROOT / "fonts" / f"{out}.woff2"
+    font.save(p)
+    (ROOT / "fonts" / f"{pkg}.LICENSE.txt").write_bytes((SRC / pkg / "LICENSE").read_bytes())
+    return f"{out} {p.stat().st_size} bytes 無い文字: {missing or 'なし'}"
+
+
 def main():
     chars = used_chars()
     print("文字の種類:", len(chars))
     (ROOT / "fonts").mkdir(exist_ok=True)
-    for out, pkg, w in FACES:
-        base = SRC / pkg / "files"
-        jp = base / f"{pkg}-japanese-{w}-normal.woff2"
-        la = base / f"{pkg}-latin-{w}-normal.woff2"
-        lcm = set(TTFont(la).getBestCmap())
-        jcm = set(TTFont(jp).getBestCmap())
-        lat = "".join(c for c in chars if ord(c) in lcm)
-        jpn = "".join(c for c in chars if ord(c) in jcm and ord(c) not in lcm)
-        missing = "".join(c for c in chars if ord(c) not in lcm and ord(c) not in jcm)
-        m = Merger()
-        font = m.merge([cut(la, lat), cut(jp, jpn)])
-        font.flavor = "woff2"
-        p = ROOT / "fonts" / f"{out}.woff2"
-        font.save(p)
-        print(out, p.stat().st_size, "bytes", "無い文字:", missing or "なし")
+    with ProcessPoolExecutor(4) as ex:
+        for line in ex.map(make, [(*f, chars) for f in FACES]):
+            print(line)
 
 
 if __name__ == "__main__":

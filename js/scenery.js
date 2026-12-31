@@ -812,7 +812,9 @@
         for (const e of [-1, 1]) { const z0 = e * (L / 2), z1 = e * (L / 2 + 6), xi = sd * EDGE, xo = sd * (EDGE + W * 0.62), q = [[Math.min(xi, xo), PLAT, z0], [Math.max(xi, xo), PLAT, z0], [Math.max(xi, xo), -0.5, z1], [Math.min(xi, xo), -0.5, z1]]; m.quad(e < 0 ? q : [q[1], q[0], q[3], q[2]], '#a8a398'); for (const x9 of [xi, xo]) { const t = [[x9, -1.2, z0], [x9, PLAT, z0], [x9, -0.5, z1], [x9, -1.2, z1]]; m.quad(t, '#8a867c'); m.quad([t[3], t[2], t[1], t[0]], '#8a867c'); } }
         m.fx(KIND.PLAIN);
         const edge = (d0, w, c, y) => m.quad([[sd * d0 - w / 2, PLAT + y, L / 2], [sd * d0 + w / 2, PLAT + y, L / 2], [sd * d0 + w / 2, PLAT + y, -L / 2], [sd * d0 - w / 2, PLAT + y, -L / 2]], c);
+        m.fx(KIND.GLOW, 0); // 雪をかぶらない面として描く
         edge(EDGE + 0.1, 0.18, '#f7f6f2', 0.02); edge(EDGE + 0.98, 0.34, '#f2c21e', 0.022);
+        m.fx(KIND.PLAIN);
         m.box(sd * (EDGE - 0.03), PLAT - 0.28, 0, 0.1, 0.24, L, '#d9d5cb');
         // うしろの柵
         const bx = sd * (EDGE + W - 0.1);

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ねこと終点まで</title>
+<meta name="claude:search" content="ブラウザで遊べる3D電車運転ゲーム。運転台で眠る三毛猫「もなか」を起こさないように、レバーで加速とブレーキを操作し、時刻どおりに駅の停止位置へ止める。架空の海辺の路線を、季節と時間のちがう6本の便で走る。スマホとPCに対応。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c2933">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f0883a'/%3E%3Cg fill='%2326242b'%3E%3Cellipse cx='12' cy='15.800' rx='5.400' ry='4.500'/%3E%3Cellipse cx='4.900' cy='10.400' rx='2.100' ry='2.600'/%3E%3Cellipse cx='9.200' cy='6.300' rx='2.100' ry='2.800'/%3E%3Cellipse cx='14.800' cy='6.300' rx='2.100' ry='2.800'/%3E%3Cellipse cx='19.100' cy='10.400' rx='2.100' ry='2.600'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-screen="boot">
+  <main id="world">
+    <canvas id="view" aria-label="線路と沿線の景色"></canvas>
+    <canvas id="glass" hidden></canvas>
+    <div id="glare"></div>
+
+    <div id="title">
+      <div class="board"><div class="t-cat" id="t-cat"></div><div id="t-sign"></div></div>
+      <nav class="t-nav" aria-label="メニュー">
+        <button class="btn main big" data-act="list">出発</button>
+        <button class="btn" data-act="howto">あそびかた</button>
+        <button class="btn" data-act="settings">設定</button>
+      </nav>
+      <p class="t-load" role="status">線路をしいています</p>
+    </div>
+
+    <div id="hud">
+      <div class="strip">
+        <div class="s-next"><small id="s-lab">つぎは</small><b id="s-name"></b></div>
+        <div class="s-t"><small id="s-al">着</small><b id="s-arr"></b></div>
+        <div class="s-t"><small id="s-state">いま</small><b id="s-now"></b></div>
+        <div class="s-line"><i class="gh"></i><i class="me"></i></div>
+      </div>
+      <div class="corner">
+        <button class="rb" data-act="pause" aria-label="一時停止" id="b-pause"></button>
+        <button class="rb" data-act="cam" aria-label="カメラを切り替える" id="b-cam"></button>
+      </div>
+      <div id="sig" hidden><span id="sig-i"></span><span class="sig-t"><b id="sig-n"></b><small id="sig-d"></small></span></div>
+      <div id="mid"><div id="call" hidden><span class="c-hand"></span><b></b></div><p id="plate" hidden></p></div>
+      <p id="memo" hidden></p>
+      <div id="stop" hidden></div>
+      <button id="watching" class="btn small" data-act="takeover" hidden><small>お手本運転中</small><b>運転を代わる</b></button>
+    </div>
+  </main>
+
+  <section id="dash" aria-label="運転台">
+    <div id="cat"><span class="bub" hidden></span><div class="c-in"></div></div>
+    <div id="meter"></div>
+    <div id="info">
+      <p class="far"><small id="far-l">あと</small><span><b id="dist">0</b><i id="unit">m</i></span></p>
+      <div class="lims"><div class="lim now"><small>制限</small><b id="lim">85</b></div><div class="lim next" id="nx"><small id="nx-d"></small><b id="nx-v"></b></div></div>
+    </div>
+    <div id="rib"><canvas id="ribbon" aria-label="停車リボン"></canvas><ol id="card" hidden></ol></div>
+    <div id="btns">
+      <button class="ky yoshi" id="b-yoshi"><span class="k-i"></span><span>ヨシ!</span></button>
+      <button class="ky horn" id="b-horn"><span class="k-i"></span><span>警笛</span></button>
+      <div id="watch"></div>
+    </div>
+    <div id="lever"></div>
+  </section>
+
+  <div id="sheet"></div>
+  <div id="over" hidden></div>
+  <p id="live" class="vh" aria-live="polite"></p>
+</div>
+<noscript><p class="nojs">このゲームは JavaScript を使います。ブラウザの設定で有効にしてください。</p></noscript>
+<script src="vendor/three.iife.min.js"></script>
+<script src="js/rail.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/signs.js"></script>
+<script src="js/props.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/trains.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/cat.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/cab.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

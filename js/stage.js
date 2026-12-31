@@ -95,7 +95,7 @@
       s.shadow.mapSize.set(n, n);
       const c = s.shadow.camera, w = (this.shadowW = 62);
       c.left = -w; c.right = w; c.top = w; c.bottom = -w; c.near = 1; c.far = 460; c.updateProjectionMatrix();
-      s.shadow.bias = -0.0007; s.shadow.normalBias = 0.12; s.shadow.radius = 2; s.shadow.intensity = 1;
+      s.shadow.bias = -0.0007; s.shadow.normalBias = ((2 * w) / n) * 2.7; s.shadow.radius = 2; s.shadow.intensity = 1;
     }
     resize(w, h) {
       this.w = Math.max(2, w); this.h = Math.max(2, h);
@@ -105,10 +105,13 @@
       this.fov();
     }
     fov(want) {
-      const a = this.cam.aspect, h = (want || 50) * Math.PI / 180;
+      if (want) this.want = want;
+      const a = this.cam.aspect, h = (this.want || 50) * Math.PI / 180;
       let v = 2 * Math.atan(Math.tan(h / 2) / a);
       v = clamp(v, 0.7, 1.12);
       this.cam.fov = (v * 180) / Math.PI;
+      // 画面の中心を右や下へずらす(看板や札を避けるため)
+      if (this.shift || this.dropNow) this.cam.setViewOffset(this.w, this.h, -(this.shift || 0) * this.w, -(this.dropNow || 0) * this.h, this.w, this.h); else this.cam.clearViewOffset();
       this.cam.updateProjectionMatrix();
       this.pscale = (this.h * this.r.getPixelRatio()) / (2 * Math.tan(v / 2));
     }
@@ -116,7 +119,7 @@
     /* ───────── 便の用意 ───────── */
     async load(run, x0, progress) {
       this.unload();
-      const token = (this.token = {});
+      const token = (this.token = {}); this.loading = true;
       this.run = run; this.dir = run.dir;
       if (!this.signs) this.signs = NK.makeSigns(this.aniso);
       const s0 = run.dir > 0 ? x0 : R.LEN - x0;
@@ -151,13 +154,14 @@
       let n = 0;
       for (const k of ks) {
         if (this.token !== token) return false;
-        this.addChunk(this.sc.build(k));
+        if (!this.chunks.has(k)) this.addChunk(this.sc.build(k));
         n++;
         if (progress) progress(n / ks.length);
         if (n % 2 === 0) await new Promise((ok) => setTimeout(ok, 0));
       }
-      this.glare = 0; this.inTun = this.line.inTunnel(s0) ? 1 : 0;
-      return this.token === token;
+      if (this.token !== token) return false;
+      this.glare = 0; this.inTun = this.line.inTunnel(s0) ? 1 : 0; this.loading = false;
+      return true;
     }
     unload() {
       this.token = null;
@@ -215,7 +219,7 @@
       this.lamps.update();
       if (view !== this.view) { this.view = view; this.trackCam = null; this.viewT = 0; }
       this.viewT = (this.viewT || 0) + dt;
-      this.stream(s, this.busy ? 9 : 3.2);
+      if (!this.loading) this.stream(s, this.busy ? 9 : 3.2);
       // 自分の列車
       this.own.place(this.line, f, x, this.motion * clamp(tr.v / 22, 0, 1));
       this.own.group.visible = view !== 'cab' && view !== 'cat';
@@ -245,7 +249,7 @@
       for (const c of R.CROSSINGS) { const d = (c - s) * f; if (d > -70 && d < 620) bl = 1; for (const o of this.traffic.list) if (Math.abs(c - o.s) < 300) bl = 1; }
       U.uBlink.value = bl;
       // 光と影
-      const k = view === 'cab' || view === 'cat' ? 1 : tun ? 0.22 : 1;
+      const k = view === 'cab' || view === 'cat' ? 1 : tun ? 0.22 : view === 'stop' ? 1.3 : 1;
       this.hemi.intensity = this.P0.hemi * k;
       this.shadowAt(eye);
       const sc = this.pscale;
@@ -299,7 +303,7 @@
     /* ───────── カメラ ───────── */
     camera(drive, dt, view, x) {
       const f = this.dir, L = this.line, path = drive.path, tr = drive.train, c = this.cam, S = (v) => path.s(v);
-      this.tun = this.tun || 0;
+      const drop = view === 'stop' ? this.drop || 0 : 0; if (drop !== (this.dropNow || 0)) { this.dropNow = drop; this.fov(); }
       if (view === 'cab' || view === 'cat') {
         const cat = view === 'cat', ex = x - (cat ? 0.35 : 1.5), a = L.pose(S(ex), -f * 1.9, 0, this.tmp);
         const psi = a.psi + (f > 0 ? 0 : Math.PI), ax = a.x, ay = a.y, az = a.z;
